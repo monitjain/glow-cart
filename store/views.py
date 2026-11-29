@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+import secrets
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
@@ -16,7 +17,19 @@ from django.core.mail import send_mail
 from django.http import JsonResponse
 from django.utils import timezone
 
-from .models import Product, ProductImage, Order, SiteVisitor, ReturnRequest, Review, BankDetails
+from .models import (
+    Product,
+    ProductImage,
+    Order,
+    SiteVisitor,
+    ReturnRequest,
+    Review,
+    BankDetails,
+    LoyaltyProfile,
+    LoyaltyOrderCredit,
+    LoyaltyGiftConfig,
+    LoyaltyReward,
+)
 from .bank_security import (
     encrypt_bank_value,
     decrypt_bank_value,
@@ -167,7 +180,6 @@ def cart(request):
     return render(request, 'cart.html')
 
 
-
 def product_detail(request, id):
     track_visitor(request)
 
@@ -176,24 +188,6 @@ def product_detail(request, id):
         id=id,
         is_active=True
     )
-
-    product_reviews = Review.objects.filter(
-        product=product,
-        is_visible=True
-    ).select_related('user').order_by('-created_at')
-
-    rating_stats = product_reviews.aggregate(
-        average=Avg('rating'),
-        count=Count('id')
-    )
-
-    return render(request, 'product.html', {
-        'product': product,
-        'product_reviews': product_reviews,
-        'average_rating': rating_stats['average'],
-        'review_count': rating_stats['count'],
-    })
-
 
     product_reviews = Review.objects.filter(
         product=product,
@@ -226,6 +220,9 @@ def checkout(request):
         phone = request.POST.get('phone', '').strip()
         email = request.POST.get('email', '').strip()
         promo = request.POST.get('promo', '').strip().upper()
+        reward_coupon = request.POST.get(
+            'reward_coupon', ''
+        ).strip().upper()
 
         def checkout_error(message):
             return render(request, 'checkout.html', {
@@ -383,6 +380,11 @@ def faq(request):
     return render(request, 'faq.html')
 
 
+def rewards_club_rules(request):
+    track_visitor(request)
+    return render(request, 'rewards_club_rules.html')
+
+
 def signup(request):
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -480,13 +482,15 @@ def dashboard(request):
     pending_returns = ReturnRequest.objects.filter(
         status='Pending'
     ).count()
+
     pending_refunds = ReturnRequest.objects.filter(
-    request_type='Return',
-    status__in=['Approved', 'Completed'],
-    refund_status='Pending'
-).exclude(
-    refund_account_number_encrypted=''
-).count()
+        request_type='Return',
+        status__in=['Approved', 'Completed'],
+        refund_status='Pending'
+    ).exclude(
+        refund_account_number_encrypted=''
+    ).count()
+
     return_counts = {
         'Return': ReturnRequest.objects.filter(
             request_type='Return',
@@ -605,6 +609,108 @@ def order_details(request, order_id):
     })
 
 
+# ── Rewards Club logic ────────────────────────────────────────
+
+@transaction.atomic
+def unlock_loyalty_milestone(user):
+    """Unlock a reward when a customer reaches an exact milestone."""
+
+    # Staff/admin accounts are never eligible for Rewards Club.
+    if user.is_staff:
+        return []
+
+    milestones = {
+        5: 1,
+        10: 2,
+        15: 3,
+        20: 4,
+    }
+
+    profile, _ = LoyaltyProfile.objects.get_or_create(user=user)
+
+    profile = LoyaltyProfile.objects.select_for_update().get(
+        pk=profile.pk
+    )
+
+    credits = list(
+        LoyaltyOrderCredit.objects.filter(
+            user=user,
+            user__is_staff=False,
+            status__in=['Provisional', 'Confirmed']
+        ).order_by('delivered_at', 'id')
+    )
+
+    qualifying_count = len(credits)
+    created_rewards = []
+
+    # Level 4 becomes permanent at 20 qualifying delivered orders.
+    if qualifying_count >= 20 and not profile.level_four_permanent:
+        profile.level_four_permanent = True
+        profile.level_four_achieved_at = timezone.now()
+        profile.save(update_fields=[
+            'level_four_permanent',
+            'level_four_achieved_at',
+        ])
+
+    # Unlock only at the exact milestone count.
+    if qualifying_count not in milestones:
+        return created_rewards
+
+    level = milestones[qualifying_count]
+    milestone_credit = credits[qualifying_count - 1]
+
+    if LoyaltyReward.objects.filter(
+        milestone_credit=milestone_credit
+    ).exists():
+        return created_rewards
+
+    gift_config = (
+        LoyaltyGiftConfig.objects
+        .select_for_update()
+        .filter(level=level, is_active=True)
+        .first()
+    )
+
+    # No coupon without available physical gift stock.
+    if not gift_config or gift_config.stock < 1:
+        return created_rewards
+
+    coupon_code = None
+
+    for _ in range(10):
+        candidate = f"GLOW-{secrets.token_hex(4).upper()}"
+
+        if not LoyaltyReward.objects.filter(
+            coupon_code=candidate
+        ).exists():
+            coupon_code = candidate
+            break
+
+    if not coupon_code:
+        raise ValueError(
+            'Could not generate a unique Rewards Club coupon.'
+        )
+
+    reward = LoyaltyReward.objects.create(
+        user=user,
+        milestone_credit=milestone_credit,
+        milestone_level=level,
+        milestone_orders=qualifying_count,
+        coupon_code=coupon_code,
+        gift_name_snapshot='Surprise Gift',
+        status='Claimed',
+        stock_reserved=True,
+        claimed_at=timezone.now(),
+    )
+
+    gift_config.stock -= 1
+    gift_config.save(update_fields=['stock'])
+
+    created_rewards.append(reward)
+
+    return created_rewards
+
+
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
 def update_order_status(request, order_id):
     order = get_object_or_404(Order, id=order_id)
@@ -617,13 +723,42 @@ def update_order_status(request, order_id):
             'Pending', 'Confirmed', 'Shipped', 'Delivered'
         ]:
             old_status = order.status
+
             order.status = new_status
 
             if tracking_id:
                 order.tracking_id = tracking_id
 
+            # Record the actual first delivery time only once.
+            if new_status == 'Delivered' and order.delivered_at is None:
+                order.delivered_at = timezone.now()
+
             order.save()
 
+            # Only registered non-staff customers qualify for Rewards Club.
+            if (
+                new_status == 'Delivered'
+                and old_status != 'Delivered'
+                and order.user_id
+                and not order.user.is_staff
+                and order.delivered_at
+            ):
+                LoyaltyOrderCredit.objects.get_or_create(
+                    order=order,
+                    defaults={
+                        'user': order.user,
+                        'status': 'Provisional',
+                        'delivered_at': order.delivered_at,
+                    }
+                )
+
+                LoyaltyProfile.objects.get_or_create(
+                    user=order.user
+                )
+
+                unlock_loyalty_milestone(order.user)
+
+            # Preserve existing order-status email behaviour.
             if new_status != old_status:
                 recipient = order.user.email if order.user else ''
 
@@ -757,6 +892,125 @@ def manage_customers(request):
     )
 
 
+@user_passes_test(lambda u: u.is_staff, login_url='/login/')
+def manage_rewards(request):
+    if request.method == 'POST':
+        config_id = request.POST.get('config_id')
+
+        gift_config = get_object_or_404(
+            LoyaltyGiftConfig,
+            id=config_id
+        )
+
+        gift_name = request.POST.get('gift_name', '').strip()
+        description = request.POST.get('description', '').strip()
+        stock_value = request.POST.get('stock', '').strip()
+        image = request.FILES.get('image')
+
+        try:
+            stock = int(stock_value)
+
+            if stock < 0:
+                raise ValueError
+
+            gift_config.gift_name = gift_name
+            gift_config.description = description
+            gift_config.stock = stock
+            gift_config.is_active = (
+                request.POST.get('is_active') == 'on'
+            )
+
+            if image:
+                gift_config.image = image
+
+            gift_config.save()
+
+            messages.success(
+                request,
+                f'Level {gift_config.level} gift updated successfully.'
+            )
+
+        except ValueError:
+            messages.error(
+                request,
+                'Please enter a valid non-negative stock quantity.'
+            )
+
+        return redirect('manage_rewards')
+
+    search = request.GET.get('search', '').strip()
+
+    customers = User.objects.filter(
+        is_staff=False
+    ).order_by('-date_joined')
+
+    if search:
+        customers = (
+            customers.filter(username__icontains=search)
+            | User.objects.filter(
+                is_staff=False,
+                email__icontains=search
+            )
+        ).order_by('-date_joined')
+
+    customer_data = []
+
+    for customer in customers:
+        credits = LoyaltyOrderCredit.objects.filter(
+            user=customer,
+            user__is_staff=False,
+            status__in=['Provisional', 'Confirmed']
+        )
+
+        customer_data.append({
+            'customer': customer,
+            'qualifying_orders': credits.count(),
+            'provisional_orders': credits.filter(
+                status='Provisional'
+            ).count(),
+            'confirmed_orders': credits.filter(
+                status='Confirmed'
+            ).count(),
+            'rewards': LoyaltyReward.objects.filter(
+                user=customer
+            ).order_by('-created_at'),
+        })
+
+    context = {
+        'gift_configs': LoyaltyGiftConfig.objects.all().order_by('level'),
+        'customers': customer_data,
+        'search': search,
+        'total_customers': User.objects.filter(
+            is_staff=False
+        ).count(),
+        'total_credits': LoyaltyOrderCredit.objects.filter(
+            user__is_staff=False,
+            status__in=['Provisional', 'Confirmed']
+        ).count(),
+        'provisional_credits': LoyaltyOrderCredit.objects.filter(
+            user__is_staff=False,
+            status='Provisional'
+        ).count(),
+        'confirmed_credits': LoyaltyOrderCredit.objects.filter(
+            user__is_staff=False,
+            status='Confirmed'
+        ).count(),
+        'total_rewards': LoyaltyReward.objects.filter(
+            user__is_staff=False
+        ).count(),
+        'review_required': LoyaltyReward.objects.filter(
+            user__is_staff=False,
+            status='Review Required'
+        ).count(),
+    }
+
+    return render(
+        request,
+        'manage_rewards.html',
+        context
+    )
+
+
 # ── Return / Exchange / Replace ───────────────────────────────
 
 @login_required
@@ -805,7 +1059,7 @@ def submit_return_request(request, order_id):
 
         refund_values = {}
 
-        # Bank details are required only for Return requests
+        # Bank details are required only for Return requests.
         if request_type == 'Return':
 
             account_choice = request.POST.get(
@@ -815,7 +1069,7 @@ def submit_return_request(request, order_id):
 
             if account_choice == 'saved' and bank_details:
 
-                # Copy encrypted saved details into this return request
+                # Copy encrypted saved details into this return request.
                 refund_values = {
                     'refund_account_holder_encrypted':
                         bank_details.account_holder_encrypted,
@@ -880,7 +1134,7 @@ def submit_return_request(request, order_id):
                         'error': error
                     })
 
-                # Encrypt refund details before saving the request
+                # Encrypt refund details before saving the request.
                 refund_values = {
                     'refund_account_holder_encrypted':
                         encrypt_bank_value(account_holder),
@@ -897,7 +1151,6 @@ def submit_return_request(request, order_id):
                     'refund_account_last4':
                         account_number[-4:],
                 }
-                
 
                 # Save first-time bank details to the customer's profile.
                 # Never overwrite an existing saved account.
@@ -926,14 +1179,7 @@ def submit_return_request(request, order_id):
                     'error': 'Please select a valid refund account.'
                 })
 
-                return render(request, 'return_request.html', {
-                    'order': order,
-                    'existing': existing,
-                    'bank_details': bank_details,
-                    'error': 'Please select a valid refund account.'
-                })
-
-        # Create the request with its own encrypted refund snapshot
+        # Create the request with its own encrypted refund snapshot.
         rr = ReturnRequest.objects.create(
             order=order,
             user=request.user,
@@ -941,6 +1187,14 @@ def submit_return_request(request, order_id):
             reason=reason,
             **refund_values
         )
+
+        # Hold the loyalty credit while a Return request is pending.
+        # Exchange and Replace requests do not affect rewards.
+        if request_type == 'Return':
+            LoyaltyOrderCredit.objects.filter(
+                order=order,
+                status__in=['Provisional', 'Confirmed']
+            ).update(status='On Hold')
 
         recipient = request.user.email
 
@@ -969,6 +1223,7 @@ def manage_returns(request):
     return render(request, 'manage_returns.html', {
         'requests': requests
     })
+
 
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
 def manage_refunds(request):
@@ -1138,7 +1393,6 @@ def update_refund(request, rr_id):
     return redirect('refund_details', rr_id=rr.id)
 
 
-
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
 def update_return_status(request, rr_id):
     rr = get_object_or_404(ReturnRequest, id=rr_id)
@@ -1151,28 +1405,163 @@ def update_return_status(request, rr_id):
             'Pending', 'Approved', 'Rejected', 'Completed'
         ]:
             old_status = rr.status
-            rr.status = new_status
-            rr.admin_note = admin_note
 
-            # Automatically enable refund tracking when a return is approved.
-            if (
-                new_status == 'Approved'
-                and rr.request_type == 'Return'
-                and rr.refund_account_number_encrypted
-                and rr.refund_status == 'Not Applicable'
-            ):
-                rr.refund_status = 'Pending'
+            with transaction.atomic():
+                rr.status = new_status
+                rr.admin_note = admin_note
 
-            # Cancel an unprocessed pending refund if the return is rejected.
-            if (
-                new_status == 'Rejected'
-                and rr.request_type == 'Return'
-                and rr.refund_status == 'Pending'
-            ):
-                rr.refund_status = 'Not Applicable'
+                # Preserve existing refund tracking behaviour.
+                if (
+                    new_status == 'Approved'
+                    and rr.request_type == 'Return'
+                    and rr.refund_account_number_encrypted
+                    and rr.refund_status == 'Not Applicable'
+                ):
+                    rr.refund_status = 'Pending'
 
-            rr.save()
+                if (
+                    new_status == 'Rejected'
+                    and rr.request_type == 'Return'
+                    and rr.refund_status == 'Pending'
+                ):
+                    rr.refund_status = 'Not Applicable'
 
+                rr.save()
+
+                # Loyalty processing applies only to actual Returns.
+                if rr.request_type == 'Return':
+                    credit = (
+                        LoyaltyOrderCredit.objects
+                        .select_for_update()
+                        .filter(order=rr.order)
+                        .first()
+                    )
+
+                    if credit:
+                        reward = (
+                            LoyaltyReward.objects
+                            .select_for_update()
+                            .filter(milestone_credit=credit)
+                            .first()
+                        )
+
+                        # Approved or completed Return:
+                        # revoke the credit and unredeemed reward.
+                        if new_status in ['Approved', 'Completed']:
+                            credit.status = 'Revoked'
+                            credit.revoked_at = timezone.now()
+                            credit.revocation_reason = 'Return approved'
+                            credit.save(update_fields=[
+                                'status',
+                                'revoked_at',
+                                'revocation_reason',
+                            ])
+
+                            if reward:
+                                if (
+                                    reward.redeemed_at
+                                    or reward.assigned_order_id
+                                ):
+                                    reward.status = 'Review Required'
+                                    reward.admin_note = (
+                                        'Return approved after reward '
+                                        'coupon redemption or order '
+                                        'assignment. Admin review required.'
+                                    )
+                                else:
+                                    reward.status = 'Revoked'
+
+                                    # Restore reserved gift stock once.
+                                    if reward.stock_reserved:
+                                        gift_config = (
+                                            LoyaltyGiftConfig.objects
+                                            .select_for_update()
+                                            .filter(
+                                                level=reward.milestone_level
+                                            )
+                                            .first()
+                                        )
+
+                                        if gift_config:
+                                            gift_config.stock += 1
+                                            gift_config.save(
+                                                update_fields=['stock']
+                                            )
+
+                                        reward.stock_reserved = False
+
+                                reward.save()
+
+                        # Rejected Return:
+                        # restore eligibility if no completed refund exists.
+                        elif (
+                            new_status == 'Rejected'
+                            and credit.status in ['On Hold', 'Revoked']
+                            and rr.refund_status != 'Completed'
+                            and (
+                                credit.status == 'On Hold'
+                                or credit.revocation_reason == 'Return approved'
+                            )
+                        ):
+                            confirmation_time = (
+                                credit.delivered_at + timedelta(days=7)
+                            )
+
+                            if timezone.now() >= confirmation_time:
+                                credit.status = 'Confirmed'
+                                credit.confirmed_at = confirmation_time
+                            else:
+                                credit.status = 'Provisional'
+                                credit.confirmed_at = None
+
+                            credit.revoked_at = None
+                            credit.revocation_reason = ''
+                            credit.save(update_fields=[
+                                'status',
+                                'confirmed_at',
+                                'revoked_at',
+                                'revocation_reason',
+                            ])
+
+                            # Restore an unredeemed revoked reward.
+                            if (
+                                reward
+                                and reward.status == 'Revoked'
+                                and not reward.redeemed_at
+                                and not reward.assigned_order_id
+                            ):
+                                gift_config = (
+                                    LoyaltyGiftConfig.objects
+                                    .select_for_update()
+                                    .filter(
+                                        level=reward.milestone_level
+                                    )
+                                    .first()
+                                )
+
+                                if (
+                                    reward.coupon_code
+                                    and gift_config
+                                    and gift_config.stock > 0
+                                ):
+                                    gift_config.stock -= 1
+                                    gift_config.save(
+                                        update_fields=['stock']
+                                    )
+                                    reward.stock_reserved = True
+                                    reward.status = 'Claimed'
+                                else:
+                                    reward.coupon_code = None
+                                    reward.claimed_at = None
+                                    reward.stock_reserved = False
+                                    reward.status = 'Available'
+
+                                reward.admin_note = (
+                                    'Return rejected. Reward eligibility restored.'
+                                )
+                                reward.save()
+
+            # Preserve existing return-status email behaviour.
             if new_status != old_status:
                 recipient = rr.user.email
 
@@ -1184,7 +1573,6 @@ def update_return_status(request, rr_id):
                     )
 
     return redirect('manage_returns')
-
 
 
 def send_return_email(rr, recipient, event='submitted'):
@@ -1414,6 +1802,58 @@ def user_dashboard(request):
         t=Sum('total')
     )['t'] or 0
 
+    # Rewards Club data
+    loyalty_profile, _ = LoyaltyProfile.objects.get_or_create(
+        user=request.user
+    )
+
+    # Staff accounts do not participate in Rewards Club.
+    if request.user.is_staff:
+        qualifying_orders = 0
+    else:
+        qualifying_orders = LoyaltyOrderCredit.objects.filter(
+            user=request.user,
+            user__is_staff=False,
+            status__in=['Provisional', 'Confirmed']
+        ).count()
+
+    if qualifying_orders >= 20:
+        reward_level = 4
+        reward_level_name = 'Glow VIP'
+        next_milestone = None
+        reward_progress = 100
+
+    elif qualifying_orders >= 15:
+        reward_level = 3
+        reward_level_name = 'Glow Elite'
+        next_milestone = 20
+        reward_progress = (qualifying_orders - 15) * 20
+
+    elif qualifying_orders >= 10:
+        reward_level = 2
+        reward_level_name = 'Glow Insider'
+        next_milestone = 15
+        reward_progress = (qualifying_orders - 10) * 20
+
+    elif qualifying_orders >= 5:
+        reward_level = 1
+        reward_level_name = 'Glow Starter'
+        next_milestone = 10
+        reward_progress = (qualifying_orders - 5) * 20
+
+    else:
+        reward_level = 0
+        reward_level_name = 'Glow Member'
+        next_milestone = 5
+        reward_progress = qualifying_orders * 20
+
+    if request.user.is_staff:
+        customer_rewards = LoyaltyReward.objects.none()
+    else:
+        customer_rewards = LoyaltyReward.objects.filter(
+            user=request.user
+        ).order_by('-created_at')
+
     return render(request, 'user_dashboard.html', {
         'orders': parsed_orders,
         'return_requests': return_requests,
@@ -1421,6 +1861,15 @@ def user_dashboard(request):
         'reviews': reviews,
         'total_spent': total_spent,
         'total_orders': orders.count(),
+
+        # Rewards Club
+        'loyalty_profile': loyalty_profile,
+        'qualifying_orders': qualifying_orders,
+        'reward_level': reward_level,
+        'reward_level_name': reward_level_name,
+        'next_milestone': next_milestone,
+        'reward_progress': reward_progress,
+        'customer_rewards': customer_rewards,
     })
 
 

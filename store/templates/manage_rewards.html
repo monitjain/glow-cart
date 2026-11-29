@@ -1,0 +1,625 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rewards Club — Glow Cart</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+<style>
+:root {
+    --reward-gold: #d4af37;
+    --reward-bg: #0b111b;
+    --reward-card: #111c2b;
+    --reward-border: rgba(255,255,255,.08);
+    --reward-muted: #9aa8b8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    background: var(--reward-bg);
+    color: #fff;
+    font-family: 'Poppins', sans-serif;
+}
+
+.dash-layout {
+    display: flex;
+    min-height: 100vh;
+    padding-top: 64px;
+}
+
+.dash-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: #080f18;
+    border-right: 1px solid var(--reward-border);
+    padding: 32px 0;
+    position: fixed;
+    top: 64px;
+    left: 0;
+    bottom: 0;
+    overflow-y: auto;
+}
+
+.sidebar-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--reward-muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 24px;
+    margin: 24px 0 8px;
+}
+
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 24px;
+    font-size: 13px;
+    color: var(--reward-muted);
+    border-left: 3px solid transparent;
+    transition: .2s;
+}
+
+.sidebar-link:hover,
+.sidebar-link.active {
+    color: var(--reward-gold);
+    background: rgba(212,175,55,.07);
+    border-left-color: var(--reward-gold);
+}
+
+.sidebar-link span { font-size: 17px; }
+
+.dash-main {
+    margin-left: 240px;
+    flex: 1;
+    min-width: 0;
+    padding: 36px 40px 60px;
+}
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 30px;
+}
+
+.page-header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 29px;
+    color: #fff;
+}
+
+.page-header p {
+    color: var(--reward-muted);
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+.section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 21px;
+    margin: 38px 0 18px;
+    color: var(--reward-gold);
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.stat-card {
+    background: var(--reward-card);
+    border: 1px solid var(--reward-border);
+    border-radius: 12px;
+    padding: 22px;
+}
+
+.stat-card p {
+    color: var(--reward-muted);
+    font-size: 12px;
+}
+
+.stat-card h2 {
+    font-size: 28px;
+    margin-top: 9px;
+    color: var(--reward-gold);
+}
+
+.gift-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.gift-card {
+    background: var(--reward-card);
+    border: 1px solid var(--reward-border);
+    border-radius: 13px;
+    padding: 22px;
+}
+
+.gift-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.gift-heading h3 {
+    font-size: 16px;
+    color: var(--reward-gold);
+}
+
+.gift-heading small {
+    color: var(--reward-muted);
+    font-size: 11px;
+}
+
+.gift-image {
+    width: 100%;
+    height: 165px;
+    object-fit: contain;
+    background: rgba(255,255,255,.025);
+    border: 1px dashed var(--reward-border);
+    border-radius: 9px;
+    margin-bottom: 15px;
+}
+
+.field {
+    margin-bottom: 14px;
+}
+
+.field label {
+    display: block;
+    color: var(--reward-muted);
+    font-size: 12px;
+    margin-bottom: 7px;
+}
+
+.field input,
+.field textarea {
+    width: 100%;
+    background: #0b1420;
+    border: 1px solid var(--reward-border);
+    color: #fff;
+    padding: 11px 12px;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.field textarea {
+    min-height: 75px;
+    resize: vertical;
+}
+
+.field input[type="file"] {
+    padding: 9px;
+}
+
+.field input:focus,
+.field textarea:focus {
+    outline: none;
+    border-color: var(--reward-gold);
+}
+
+.checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--reward-muted);
+    font-size: 12px;
+    margin: 15px 0;
+}
+
+.checkbox-row input {
+    accent-color: var(--reward-gold);
+    width: 16px;
+    height: 16px;
+}
+
+.gold-btn {
+    display: inline-block;
+    border: none;
+    border-radius: 7px;
+    background: var(--reward-gold);
+    color: #101722;
+    padding: 11px 20px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.gold-btn:hover { opacity: .88; }
+
+.table-card {
+    background: var(--reward-card);
+    border: 1px solid var(--reward-border);
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
+.reward-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.reward-table th {
+    padding: 14px 16px;
+    text-align: left;
+    color: var(--reward-gold);
+    background: rgba(255,255,255,.025);
+    border-bottom: 1px solid var(--reward-border);
+}
+
+.reward-table td {
+    padding: 15px 16px;
+    border-bottom: 1px solid var(--reward-border);
+    color: #e2e8f0;
+    vertical-align: top;
+}
+
+.reward-table tr:last-child td { border-bottom: none; }
+
+.muted { color: var(--reward-muted); }
+
+.status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    background: rgba(212,175,55,.12);
+    color: var(--reward-gold);
+}
+
+.search-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    max-width: 500px;
+}
+
+.search-form input {
+    flex: 1;
+    min-width: 0;
+    background: var(--reward-card);
+    border: 1px solid var(--reward-border);
+    border-radius: 7px;
+    padding: 11px 13px;
+    color: #fff;
+    font-family: inherit;
+}
+
+.message {
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    background: rgba(212,175,55,.1);
+    border: 1px solid rgba(212,175,55,.25);
+    color: var(--reward-gold);
+}
+
+.empty-state {
+    padding: 30px;
+    text-align: center;
+    color: var(--reward-muted);
+    font-size: 13px;
+}
+
+.reward-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.reward-item {
+    padding: 9px;
+    background: rgba(255,255,255,.025);
+    border-radius: 7px;
+}
+
+.reward-item strong {
+    display: block;
+    color: var(--reward-gold);
+    margin-bottom: 3px;
+}
+
+@media(max-width:1100px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .dash-main { padding: 28px 22px 45px; }
+}
+
+@media(max-width:900px) {
+    .dash-sidebar { display: none; }
+    .dash-main { margin-left: 0; padding: 22px 15px 40px; }
+    .gift-grid { grid-template-columns: 1fr; }
+}
+
+@media(max-width:480px) {
+    .stats-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+    .stat-card { padding: 15px; }
+    .stat-card h2 { font-size: 22px; }
+    .page-header h1 { font-size: 23px; }
+    .search-form { flex-wrap: wrap; }
+}
+</style>
+</head>
+
+<body>
+
+<nav class="navbar scrolled" id="navbar">
+    <a href="/" class="logo">Glow Cart <span class="logo-star">✦</span></a>
+
+    <div class="nav-links" id="nav-links">
+        <a href="/">🛍 Store</a>
+        <a href="/dashboard/" class="nav-cart">📊 Dashboard</a>
+
+        <form method="POST" action="/logout/" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="logout-btn">
+                {{ user.username }} · Logout
+            </button>
+        </form>
+    </div>
+
+    <button class="hamburger" id="hamburger">&#9776;</button>
+</nav>
+
+<div class="dash-layout">
+
+<aside class="dash-sidebar">
+    <div class="sidebar-label">Overview</div>
+    <a href="/dashboard/" class="sidebar-link"><span>📊</span> Dashboard</a>
+
+    <div class="sidebar-label">Manage</div>
+    <a href="/dashboard/orders/" class="sidebar-link"><span>📦</span> All Orders</a>
+    <a href="/dashboard/products/" class="sidebar-link"><span>🛍️</span> Products</a>
+    <a href="/dashboard/customers/" class="sidebar-link"><span>👥</span> Customers</a>
+    <a href="/dashboard/rewards/" class="sidebar-link active"><span>🎁</span> Rewards Club</a>
+    <a href="/dashboard/returns/" class="sidebar-link"><span>↩️</span> Returns</a>
+    <a href="/dashboard/refunds/" class="sidebar-link"><span>💳</span> Refunds</a>
+
+    <div class="sidebar-label">System</div>
+    <a href="/admin/" class="sidebar-link"><span>⚙️</span> Django Admin</a>
+    <a href="/" class="sidebar-link"><span>🛍️</span> View Store</a>
+</aside>
+
+<main class="dash-main">
+
+    <div class="page-header">
+        <div>
+            <h1>🎁 Glow Cart Rewards Club</h1>
+            <p>Every Order Brings You Closer to a Gift.</p>
+        </div>
+        <a href="/dashboard/" class="btn-outline" style="padding:9px 18px;font-size:12px;">
+            ← Dashboard
+        </a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="message">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- SUMMARY STATISTICS -->
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <p>Registered Customers</p>
+            <h2>{{ total_customers }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Qualifying Orders</p>
+            <h2>{{ total_credits }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Provisional Orders</p>
+            <h2>{{ provisional_credits }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Confirmed Orders</p>
+            <h2>{{ confirmed_credits }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Total Rewards</p>
+            <h2>{{ total_rewards }}</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Requires Admin Review</p>
+            <h2>{{ review_required }}</h2>
+        </div>
+
+    </div>
+
+    <!-- GIFT CONFIGURATION -->
+    <h2 class="section-title">🎁 Gift Configuration</h2>
+
+    <div class="gift-grid">
+
+        {% for gift in gift_configs %}
+        <div class="gift-card">
+
+            <div class="gift-heading">
+                <div>
+                    <h3>
+                        Level {{ gift.level }} —
+                        {{ gift.get_level_display|cut:"Level "|cut:" - " }}
+                    </h3>
+                    <small>Milestone: {{ gift.milestone_orders }} qualifying orders</small>
+                </div>
+                <span class="status">
+                    {% if gift.is_active %}Active{% else %}Inactive{% endif %}
+                </span>
+            </div>
+
+            <form method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="config_id" value="{{ gift.id }}">
+
+                {% if gift.image %}
+                    <img src="{{ gift.image.url }}" class="gift-image" alt="{{ gift.gift_name }}">
+                {% else %}
+                    <div class="gift-image" style="display:flex;align-items:center;justify-content:center;color:#9aa8b8;">
+                        Gift image not uploaded
+                    </div>
+                {% endif %}
+
+                <div class="field">
+                    <label>Gift Name</label>
+                    <input type="text" name="gift_name" value="{{ gift.gift_name }}" placeholder="Enter gift name">
+                </div>
+
+                <div class="field">
+                    <label>Gift Description</label>
+                    <textarea name="description" placeholder="Describe the gift">{{ gift.description }}</textarea>
+                </div>
+
+                <div class="field">
+                    <label>Gift Image</label>
+                    <input type="file" name="image" accept="image/*">
+                </div>
+
+                <div class="field">
+                    <label>Available Stock</label>
+                    <input type="number" name="stock" min="0" value="{{ gift.stock }}" required>
+                </div>
+
+                <label class="checkbox-row">
+                    <input type="checkbox" name="is_active" {% if gift.is_active %}checked{% endif %}>
+                    Enable this reward
+                </label>
+
+                <button type="submit" class="gold-btn">Save Gift Configuration</button>
+            </form>
+
+        </div>
+        {% empty %}
+        <div class="empty-state">No gift configurations found.</div>
+        {% endfor %}
+
+    </div>
+
+    <!-- CUSTOMER PROGRESS -->
+    <h2 class="section-title">👥 Customer Rewards Progress</h2>
+
+    <form method="GET" class="search-form">
+        <input
+            type="text"
+            name="search"
+            value="{{ search }}"
+            placeholder="Search customer by username or email..."
+        >
+        <button type="submit" class="gold-btn">Search</button>
+    </form>
+
+    <div class="table-card">
+
+        <table class="reward-table">
+            <thead>
+                <tr>
+                    <th>Customer</th>
+                    <th>Qualifying Orders</th>
+                    <th>Provisional</th>
+                    <th>Confirmed</th>
+                    <th>Rewards History</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in customers %}
+                <tr>
+
+                    <td>
+                        <strong>{{ item.customer.username }}</strong><br>
+                        <span class="muted">{{ item.customer.email }}</span>
+                    </td>
+
+                    <td>
+                        <strong>{{ item.qualifying_orders }}</strong> / 20
+                    </td>
+
+                    <td>{{ item.provisional_orders }}</td>
+
+                    <td>{{ item.confirmed_orders }}</td>
+
+                    <td>
+                        {% if item.rewards %}
+                        <div class="reward-list">
+                            {% for reward in item.rewards %}
+                            <div class="reward-item">
+                                <strong>
+                                    Level {{ reward.milestone_level }}
+                                    — {{ reward.milestone_orders }} Orders
+                                </strong>
+
+                                <span class="muted">
+                                    {{ reward.gift_name_snapshot|default:"Gift not configured" }}
+                                </span><br>
+
+                                <span class="status">{{ reward.status }}</span>
+
+                                {% if reward.coupon_code %}
+                                <br><span class="muted">Coupon: {{ reward.coupon_code }}</span>
+                                {% endif %}
+
+                                {% if reward.assigned_order_id %}
+                                <br><span class="muted">Order #{{ reward.assigned_order_id }}</span>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                            <span class="muted">No rewards earned yet</span>
+                        {% endif %}
+                    </td>
+
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="empty-state">
+                        No customers found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    </div>
+
+    <p class="muted" style="font-size:11px;margin-top:12px;">
+        Customer progress includes provisional and confirmed qualifying orders.
+        Orders on hold or revoked are excluded.
+    </p>
+
+</main>
+</div>
+
+<script>
+document.getElementById("hamburger").addEventListener("click", function () {
+    document.getElementById("nav-links").classList.toggle("open");
+});
+</script>
+
+</body>
+</html>

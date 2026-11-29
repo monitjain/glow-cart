@@ -1,0 +1,612 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Read the official Glow Cart Rewards Club rules, eligibility requirements, milestones, and reward conditions.">
+  <title>Rewards Club Rules | Glow Cart</title>
+
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+
+  <style>
+    :root {
+      --rc-navy: #1A2637;
+      --rc-gold: #C69B52;
+      --rc-cream: #FFF4E0;
+      --rc-text: #263244;
+      --rc-muted: #697586;
+      --rc-border: #e8e5df;
+      --rc-white: #ffffff;
+      --rc-bg: #f7f7f5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--rc-bg);
+      color: var(--rc-text);
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.7;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .rc-navbar {
+      width: 100%;
+      background: var(--rc-navy);
+      padding: 17px 6%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .rc-brand {
+      color: var(--rc-cream);
+      font-size: 23px;
+      font-weight: 800;
+      text-decoration: none;
+      letter-spacing: .4px;
+    }
+
+    .rc-brand span {
+      color: var(--rc-gold);
+    }
+
+    .rc-nav-link {
+      color: #fff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,.3);
+      border-radius: 30px;
+      padding: 8px 17px;
+      transition: .2s ease;
+    }
+
+    .rc-nav-link:hover {
+      background: var(--rc-gold);
+      border-color: var(--rc-gold);
+      color: var(--rc-navy);
+    }
+
+    .rc-page {
+      width: min(1050px, 92%);
+      margin: 42px auto 65px;
+    }
+
+    .rc-hero {
+      background: linear-gradient(135deg, #1A2637, #263b55);
+      color: #fff;
+      padding: 48px 35px;
+      border-radius: 18px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+
+    .rc-hero::before,
+    .rc-hero::after {
+      content: "";
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      border: 1px solid rgba(198,155,82,.22);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .rc-hero::before {
+      top: -110px;
+      left: -65px;
+    }
+
+    .rc-hero::after {
+      bottom: -125px;
+      right: -55px;
+    }
+
+    .rc-hero-label {
+      display: inline-block;
+      color: var(--rc-gold);
+      border: 1px solid rgba(198,155,82,.55);
+      border-radius: 30px;
+      padding: 5px 15px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 13px;
+    }
+
+    .rc-hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(29px, 5vw, 43px);
+      line-height: 1.2;
+      color: #fff;
+    }
+
+    .rc-hero p {
+      max-width: 650px;
+      margin: 0 auto;
+      color: #d9e0e8;
+      font-size: 15px;
+    }
+
+    .rc-card {
+      background: var(--rc-white);
+      border: 1px solid var(--rc-border);
+      border-radius: 15px;
+      padding: 28px 30px;
+      margin-bottom: 20px;
+      box-shadow: 0 5px 18px rgba(26,38,55,.035);
+    }
+
+    .rc-card h2 {
+      color: var(--rc-navy);
+      font-size: 21px;
+      margin: 0 0 13px;
+      line-height: 1.35;
+    }
+
+    .rc-card h3 {
+      color: var(--rc-navy);
+      font-size: 16px;
+      margin: 20px 0 7px;
+    }
+
+    .rc-card p {
+      margin: 8px 0;
+      color: var(--rc-muted);
+      font-size: 14px;
+    }
+
+    .rc-card ul,
+    .rc-card ol {
+      padding-left: 22px;
+      margin: 12px 0 4px;
+      color: var(--rc-muted);
+      font-size: 14px;
+    }
+
+    .rc-card li {
+      margin-bottom: 9px;
+      padding-left: 3px;
+    }
+
+    .rc-highlight {
+      background: #fffaf0;
+      border: 1px solid #efdfbd;
+      border-left: 4px solid var(--rc-gold);
+      border-radius: 9px;
+      padding: 15px 17px;
+      margin-top: 15px;
+    }
+
+    .rc-highlight p {
+      color: #5f5138;
+      margin: 0;
+    }
+
+    .rc-milestones {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 13px;
+      margin-top: 20px;
+    }
+
+    .rc-milestone {
+      background: #fbfaf7;
+      border: 1px solid var(--rc-border);
+      border-radius: 12px;
+      padding: 19px 12px;
+      text-align: center;
+    }
+
+    .rc-milestone .rc-number {
+      display: block;
+      color: var(--rc-gold);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .rc-milestone strong {
+      display: block;
+      color: var(--rc-navy);
+      font-size: 14px;
+      margin-top: 9px;
+    }
+
+    .rc-milestone small {
+      display: block;
+      color: var(--rc-muted);
+      font-size: 11px;
+      margin-top: 4px;
+    }
+
+    .rc-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 16px;
+    }
+
+    .rc-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 510px;
+      font-size: 13px;
+    }
+
+    .rc-table th {
+      background: var(--rc-navy);
+      color: #fff;
+      text-align: left;
+      padding: 13px;
+      font-weight: 700;
+    }
+
+    .rc-table td {
+      border-bottom: 1px solid var(--rc-border);
+      padding: 13px;
+      color: var(--rc-muted);
+      vertical-align: top;
+    }
+
+    .rc-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .rc-status {
+      display: inline-block;
+      background: #f1f3f5;
+      color: #435064;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .rc-footer-note {
+      text-align: center;
+      color: var(--rc-muted);
+      font-size: 12px;
+      margin: 25px 0 0;
+    }
+
+    .rc-footer-note a {
+      color: var(--rc-navy);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .rc-footer-note a:hover {
+      color: var(--rc-gold);
+    }
+
+    @media (max-width: 700px) {
+      .rc-page {
+        margin-top: 22px;
+      }
+
+      .rc-hero {
+        padding: 38px 20px;
+      }
+
+      .rc-card {
+        padding: 22px 19px;
+      }
+
+      .rc-milestones {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .rc-navbar {
+        padding: 14px 5%;
+      }
+
+      .rc-brand {
+        font-size: 20px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .rc-milestones {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .rc-milestone {
+        padding: 15px 7px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="rc-navbar">
+    <a href="/" class="rc-brand">GLOW <span>CART</span></a>
+    <a href="{% url 'rewards_club_rules' %}" class="rc-nav-link">Rewards Club Rules</a>
+  </header>
+
+  <main class="rc-page">
+
+    <!-- Page introduction -->
+    <section class="rc-hero">
+      <span class="rc-hero-label">Glow Cart Membership</span>
+      <h1>Rewards Club</h1>
+      <p>
+        Every eligible delivered order brings you closer to your next milestone.
+        Understand how qualifying orders, rewards, and surprise gifts work.
+      </p>
+    </section>
+
+    <!-- 1. Overview -->
+    <section class="rc-card">
+      <h2>1. About the Rewards Club</h2>
+      <p>
+        Glow Cart Rewards Club is a customer loyalty programme that recognises
+        eligible customers for completing successful orders.
+      </p>
+      <p>
+        Customers progress through different membership milestones based on
+        their qualifying delivered orders. As you achieve these milestones,
+        Glow Cart will reward you with exciting surprise gifts.
+      </p>
+    </section>
+
+    <!-- 2. Eligibility -->
+    <section class="rc-card">
+      <h2>2. Who Can Participate?</h2>
+      <ul>
+        <li>You must place orders through a registered customer account on Glow Cart.</li>
+        <li>Only eligible customer accounts participate in the Rewards Club.</li>
+        <li>Staff and administrator accounts are not eligible to earn qualifying orders or customer rewards.</li>
+        <li>Orders must satisfy the qualifying conditions described below.</li>
+      </ul>
+    </section>
+
+    <!-- 3. Qualifying orders -->
+    <section class="rc-card">
+      <h2>3. What Counts as a Qualifying Order?</h2>
+      <p>
+        A qualifying order is an eligible customer order that has successfully
+        reached the <strong>Delivered</strong> status.
+      </p>
+
+      <ul>
+        <li>Only orders marked as Delivered are counted.</li>
+        <li>One eligible order gives one qualifying credit, regardless of how many items are included in that order.</li>
+        <li>Multiple products in a single order do not create multiple qualifying credits.</li>
+        <li>Orders that have not been delivered do not count as qualifying orders.</li>
+      </ul>
+
+      <div class="rc-highlight">
+        <p>
+          <strong>Important:</strong> Rewards are based on the number of
+          qualifying delivered orders, not the number of products purchased
+          or the total amount spent.
+        </p>
+      </div>
+    </section>
+
+    <!-- 4. Confirmation period -->
+    <section class="rc-card">
+      <h2>4. Seven-Day Confirmation Period</h2>
+      <p>
+        After an eligible order is delivered, its qualifying credit initially
+        remains provisional.
+      </p>
+
+      <ol>
+        <li>The order is marked as Delivered.</li>
+        <li>The qualifying credit enters a provisional period.</li>
+        <li>The credit can be confirmed after seven days, provided there is no pending Return request associated with that order.</li>
+        <li>If a Return request is pending, the related credit remains on hold until the Return request is resolved.</li>
+      </ol>
+
+      <div class="rc-highlight">
+        <p>
+          <strong>Please note:</strong> A Delivered status does not necessarily
+          mean the qualifying credit is immediately confirmed. The seven-day
+          confirmation condition also applies.
+        </p>
+      </div>
+    </section>
+
+    <!-- 5. Membership milestones -->
+    <section class="rc-card">
+      <h2>5. Rewards Club Milestones</h2>
+      <p>
+        Your membership progress is determined by your confirmed qualifying
+        orders.
+      </p>
+
+      <div class="rc-milestones">
+        <div class="rc-milestone">
+          <span class="rc-number">05</span>
+          <strong>Glow Starter</strong>
+          <small>First milestone</small>
+        </div>
+
+        <div class="rc-milestone">
+          <span class="rc-number">10</span>
+          <strong>Glow Insider</strong>
+          <small>Second milestone</small>
+        </div>
+
+        <div class="rc-milestone">
+          <span class="rc-number">15</span>
+          <strong>Glow Elite</strong>
+          <small>Third milestone</small>
+        </div>
+
+        <div class="rc-milestone">
+          <span class="rc-number">20</span>
+          <strong>Glow VIP</strong>
+          <small>Permanent VIP milestone</small>
+        </div>
+      </div>
+
+      <p style="margin-top:17px;">
+        Reaching 20 confirmed qualifying orders unlocks the Glow VIP milestone.
+        Glow VIP status is permanent once achieved.
+      </p>
+    </section>
+
+    <!-- 6. Returns -->
+    <section class="rc-card">
+      <h2>6. How Returns Affect Your Rewards</h2>
+      <p>
+        Return requests can affect the qualifying credit associated with the
+        relevant order.
+      </p>
+
+      <ul>
+        <li><strong>Pending Return:</strong> The qualifying credit for the related order is put on hold.</li>
+        <li><strong>Approved or completed Return:</strong> The qualifying credit associated with that order is revoked.</li>
+        <li><strong>Rejected Return:</strong> The credit may be restored if the order otherwise satisfies the eligibility conditions.</li>
+      </ul>
+
+      <div class="rc-highlight">
+        <p>
+          A pending Return request does not automatically mean that a credit
+          has been permanently removed. Its status depends on the final
+          resolution of the Return request.
+        </p>
+      </div>
+    </section>
+
+    <!-- 7. Exchanges -->
+    <section class="rc-card">
+      <h2>7. Exchanges and Replacements</h2>
+      <p>
+        Exchange and Replace requests are treated differently from Return
+        requests for Rewards Club calculations.
+      </p>
+
+      <ul>
+        <li>Exchange requests do not affect qualifying order credits.</li>
+        <li>Replacement requests do not affect qualifying order credits.</li>
+        <li>An eligible order's qualifying credit is not revoked merely because an Exchange or Replace request is made.</li>
+      </ul>
+    </section>
+
+    <!-- 8. Gifts -->
+    <section class="rc-card">
+      <h2>8. Surprise Gifts</h2>
+      <p>
+        As you achieve the Rewards Club milestones, you will receive
+        exciting surprise gifts from Glow Cart as a token of appreciation
+        for your loyalty.
+      </p>
+      <ul>
+        <li>Surprise gifts are provided as you reach the applicable Rewards Club milestones.</li>
+        <li>Your gift details and reward status will be displayed in your customer dashboard.</li>
+        <li>Gift assignment and fulfilment are managed by Glow Cart.</li>
+      </ul>
+    </section>
+
+    <!-- 9. Reward statuses -->
+    <section class="rc-card">
+      <h2>9. Understanding Reward Statuses</h2>
+      <p>
+        Your Rewards Club dashboard may show different statuses depending on
+        the progress of your reward.
+      </p>
+
+      <div class="rc-table-wrap">
+        <table class="rc-table">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Meaning</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr>
+              <td><span class="rc-status">Claimed</span></td>
+              <td>Your reward has been claimed or unlocked in the Rewards Club system.</td>
+            </tr>
+
+            <tr>
+              <td><span class="rc-status">Available</span></td>
+              <td>Your reward is available, subject to the applicable reward conditions.</td>
+            </tr>
+
+            <tr>
+              <td><span class="rc-status">Assigned</span></td>
+              <td>The reward has been assigned to an order.</td>
+            </tr>
+
+            <tr>
+              <td><span class="rc-status">Packed</span></td>
+              <td>The reward has been packed for fulfilment.</td>
+            </tr>
+
+            <tr>
+              <td><span class="rc-status">Fulfilled</span></td>
+              <td>The reward fulfilment process has been completed.</td>
+            </tr>
+
+            <tr>
+              <td><span class="rc-status">Review Required</span></td>
+              <td>The reward requires further review before its status can be finalised.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 10. Tracking -->
+    <section class="rc-card">
+      <h2>10. Tracking Your Progress</h2>
+      <p>
+        You can check your Rewards Club progress through the
+        <strong>My Dashboard</strong> section of your Glow Cart account.
+      </p>
+
+      <ul>
+        <li>View your current membership level.</li>
+        <li>Check your qualifying order count.</li>
+        <li>Track progress towards the next milestone.</li>
+        <li>View rewards and their current statuses.</li>
+      </ul>
+    </section>
+
+    <!-- 11. General conditions -->
+    <section class="rc-card">
+      <h2>11. General Conditions</h2>
+      <ul>
+        <li>Rewards Club progress is linked to the eligible customer account used to place the orders.</li>
+        <li>Qualifying credits are calculated according to the order and Return conditions described on this page.</li>
+        <li>Surprise gifts are provided as you achieve the applicable Rewards Club milestones.</li>
+        <li>Your dashboard displays the latest available information about your membership and rewards.</li>
+      </ul>
+    </section>
+
+    <!-- Back to store -->
+    <div class="rc-footer-note">
+      <p>
+        Thank you for being a part of the Glow Cart community.
+      </p>
+      <a href="/">← Back to Glow Cart</a>
+    </div>
+
+  </main>
+
+  {% include 'whatsapp_support.html' %}
+
+</body>
+</html>

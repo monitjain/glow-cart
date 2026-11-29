@@ -30,6 +30,106 @@
     .ud-panel { display: none; }
     .ud-panel.active { display: block; }
 
+    /* Rewards Club */
+    .rewards-hero {
+      background: linear-gradient(135deg, #172536, #263b50);
+      border: 1px solid rgba(212,175,55,0.35);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 18px;
+    }
+
+    .rewards-level {
+      color: var(--gold);
+      font-size: 25px;
+      font-weight: 800;
+      margin: 8px 0;
+    }
+
+    .rewards-progress-track {
+      height: 10px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 20px;
+      overflow: hidden;
+      margin: 14px 0 8px;
+    }
+
+    .rewards-progress-fill {
+      height: 100%;
+      background: var(--gold);
+      border-radius: 20px;
+      transition: width 0.3s ease;
+    }
+
+    .rewards-milestones {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .rewards-milestone {
+      text-align: center;
+      padding: 17px 8px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .rewards-milestone strong {
+      display: block;
+      color: var(--gold);
+      font-size: 19px;
+      margin-bottom: 5px;
+    }
+
+    .reward-coupon {
+      border: 1px dashed var(--gold);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+
+    .reward-coupon code {
+      display: inline-block;
+      color: var(--gold);
+      font-size: 17px;
+      font-weight: 800;
+      margin-top: 8px;
+      letter-spacing: 1px;
+    }
+
+    .rewards-note {
+      background: rgba(77,182,172,0.08);
+      border: 1px solid rgba(77,182,172,0.25);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.8;
+      margin-top: 16px;
+    }
+
+    .rewards-rules-link {
+      display: inline-block;
+      margin-top: 14px;
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    @media(max-width:600px) {
+      .rewards-milestones {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .rewards-hero {
+        padding: 20px;
+      }
+    }
+
     .ud-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 16px; transition: var(--transition); }
     .ud-card:hover { border-color: rgba(212,175,55,0.3); }
     .ud-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
@@ -241,10 +341,14 @@
 
     <!-- Tabs -->
     <div class="ud-tabs">
-      <button class="ud-tab active" onclick="showTab('orders', this)">📦 My Orders</button>
-      <button class="ud-tab" onclick="showTab('returns', this)">🔄 Returns & Exchanges</button>
-      <button class="ud-tab" onclick="showTab('reviews', this)">⭐ My Reviews</button>
-      <button class="ud-tab" onclick="showTab('bank', this)">🏦 Bank Details</button>
+      <button class="ud-tab active" onclick="showTab('orders', this)">My Orders</button>
+      <button class="ud-tab" onclick="showTab('returns', this)">Returns & Exchanges</button>
+      <button class="ud-tab" onclick="showTab('reviews', this)">My Reviews</button>
+      <button class="ud-tab" onclick="showTab('bank', this)">Bank Details</button>
+
+      {% if not user.is_staff %}
+        <button class="ud-tab" onclick="showTab('rewards', this)">✦ Rewards Club</button>
+      {% endif %}
     </div>
 
     <!-- Orders Panel -->
@@ -281,7 +385,7 @@
           {% if order.tracking_id %}
             <div style="font-size:13px;color:var(--text-muted);">
               🚚 Tracking:
-              <a href="https://www.xpressbees.com/shipment/tracking?awb={{ order.tracking_id }}" target="_blank" style="color:var(--teal);">
+              <a href="https://www.xpressbees.com/shipment/tracking?awb={{ order.tracking_id }}" target="_blank" rel="noopener noreferrer" style="color:var(--teal);">
                 {{ order.tracking_id }}
               </a>
             </div>
@@ -513,7 +617,139 @@
 
     </div>
 
-  </div>
+    <!-- Rewards Club Panel: customer accounts only -->
+    {% if not user.is_staff %}
+    <div class="ud-panel" id="panel-rewards">
+
+      <div class="rewards-hero">
+        <div class="ud-card-sub">GLOW CART REWARDS CLUB</div>
+        <div class="rewards-level">{{ reward_level_name }}</div>
+
+        <p>
+          You've completed {{ qualifying_orders }}
+          qualifying delivered order{{ qualifying_orders|pluralize }}.
+        </p>
+
+        {% if next_milestone %}
+          <div class="rewards-progress-track">
+            <div class="rewards-progress-fill"
+                 style="width: {{ reward_progress }}%;"></div>
+          </div>
+
+          <p>
+            {% with remaining=next_milestone|add:"-"|add:qualifying_orders %}
+              Keep shopping to reach your next milestone!
+            {% endwith %}
+          </p>
+          <p style="font-size:13px;color:var(--text-muted);margin-top:5px;">
+            Next milestone: {{ next_milestone }} qualifying delivered orders
+          </p>
+        {% else %}
+          <p>Congratulations! You've reached the permanent Glow VIP level.</p>
+        {% endif %}
+
+        <a href="/rewards-club/rules/" class="rewards-rules-link">
+          Read Rewards Club Rules →
+        </a>
+      </div>
+
+      <div class="rewards-milestones">
+        <div class="rewards-milestone">
+          <strong>5</strong>
+          <span>Glow Starter</span>
+        </div>
+        <div class="rewards-milestone">
+          <strong>10</strong>
+          <span>Glow Insider</span>
+        </div>
+        <div class="rewards-milestone">
+          <strong>15</strong>
+          <span>Glow Elite</span>
+        </div>
+        <div class="rewards-milestone">
+          <strong>20</strong>
+          <span>Glow VIP</span>
+        </div>
+      </div>
+
+      <div class="ud-card">
+        <div class="ud-card-title">Your Surprise Rewards</div>
+
+        {% for reward in customer_rewards %}
+
+          {% if reward.status == 'Claimed' or reward.status == 'Available' %}
+            <div class="reward-coupon">
+              <strong>🎁 Surprise Gift Unlocked!</strong>
+              <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
+                Your physical surprise gift reward has been unlocked.
+              </p>
+
+              {% if reward.coupon_code %}
+                <div style="margin-top:12px;font-size:12px;color:var(--text-muted);">
+                  Your gift code:
+                </div>
+                <code>{{ reward.coupon_code }}</code>
+              {% endif %}
+
+              <p style="font-size:12px;color:var(--text-muted);margin-top:10px;line-height:1.7;">
+                This code is linked to your physical surprise gift. It is not a discount,
+                cashback or cash-equivalent coupon.
+              </p>
+            </div>
+
+          {% elif reward.status == 'Assigned' or reward.status == 'Packed' %}
+            <div class="reward-coupon">
+              <strong>🎁 Your Gift Is Being Prepared</strong>
+              <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
+                Your surprise gift is linked to Order #{{ reward.assigned_order_id }}.
+              </p>
+              {% if reward.coupon_code %}
+                <code>{{ reward.coupon_code }}</code>
+              {% endif %}
+            </div>
+
+          {% elif reward.status == 'Fulfilled' %}
+            <div class="reward-coupon">
+              <strong>✓ Surprise Gift Fulfilled</strong>
+              <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
+                Your surprise gift has been included with your order.
+              </p>
+            </div>
+
+          {% elif reward.status == 'Review Required' %}
+            <div class="reward-coupon">
+              <strong>Reward Under Review</strong>
+              <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
+                Your reward is currently under review. Please contact Glow Cart support.
+              </p>
+            </div>
+          {% endif %}
+
+        {% empty %}
+          <div class="empty-state" style="padding:28px 15px;">
+            <p>🎁 No surprise rewards unlocked yet.</p>
+            <p style="font-size:13px;margin-top:8px;">
+              Keep shopping and collecting qualifying delivered orders to reach your next milestone.
+            </p>
+            <a href="/" style="display:inline-block;margin-top:15px;">Explore Products →</a>
+          </div>
+        {% endfor %}
+
+        <div class="rewards-note">
+          <strong>How your progress works</strong><br>
+          • Only eligible delivered orders from registered customer accounts count.<br>
+          • Each qualifying order contributes one credit, regardless of the number of items.<br>
+          • Credits remain provisional during the eligibility period and are subject to the return rules.<br>
+          • A pending Return can place the related credit on hold. An approved Return can revoke it.<br>
+          • Exchange and Replacement requests do not affect qualifying credits.<br>
+          &#8226; Glow Cart provides surprise gifts as you achieve the applicable Rewards Club milestones.
+        </div>
+      </div>
+
+    </div>
+    {% endif %}
+
+  </div><!-- End dashboard layout -->
 
   <script>
     function showTab(name, btn) {
@@ -538,6 +774,6 @@
     });
   </script>
 
-{% include 'whatsapp_support.html' %}
+  {% include 'whatsapp_support.html' %}
 </body>
 </html>

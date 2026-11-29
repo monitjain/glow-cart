@@ -17,6 +17,42 @@
       cursor: not-allowed;
       pointer-events: none;
     }
+
+    /* Rewards Club homepage card */
+    .rewards-offer-card {
+      background: linear-gradient(135deg, #182536, #26364a);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+    }
+
+    .rewards-offer-card .offer-desc {
+      line-height: 1.8;
+    }
+
+    .rewards-offer-card .rewards-levels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin: 18px 0 22px;
+    }
+
+    .rewards-offer-card .rewards-levels span {
+      display: inline-block;
+      padding: 7px 11px;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 20px;
+      color: #f3d77d;
+      font-size: 11px;
+      letter-spacing: 0.2px;
+    }
+
+    .rewards-rules-link {
+      display: inline-block;
+      margin-top: 14px;
+      color: #f3d77d;
+      font-size: 13px;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
   </style>
 </head>
 
@@ -137,6 +173,14 @@
       <span class="trust-icon">⭐</span>
       <div><strong>Premium Quality</strong><span>Curated top products</span></div>
     </div>
+
+    <div class="trust-item">
+      <span class="trust-icon">🎁</span>
+      <div>
+        <strong>Rewards Club</strong>
+        <span>Earn rewards on delivered orders</span>
+      </div>
+    </div>
   </div>
 
   <!-- Statistics -->
@@ -250,7 +294,9 @@
     </div>
   </section>
 
-  <!-- Benefits Section -->
+  
+
+<!-- Benefits Section -->
   <section class="section offers-section" id="offers">
     <div class="section-header reveal">
       <p class="section-tag">Exclusive Benefits</p>
@@ -264,8 +310,27 @@
         <p class="offer-desc">Enjoy free delivery on every order, with no minimum purchase required.</p>
         <a href="#products" class="btn-gold">Shop Now →</a>
       </div>
+
+<!-- Glow Cart Rewards Club -->
+<div class="offer-card offer-big">
+
+  <p class="offer-tag">✦ Exclusive Member Programme</p>
+
+  <h3>Glow Cart <span class="gold">Rewards Club</span></h3>
+
+  <a href="/my-dashboard/" class="btn-gold">
+    View My Rewards →
+  </a>
+
+  <a href="/rewards-club/rules/" class="rewards-rules-link">
+    Explore Rewards Club Rules →
+  </a>
+
+</div>
+
     </div>
   </section>
+
 
   <!-- Testimonials Section -->
   <section class="section testimonials-section">
@@ -371,6 +436,14 @@
         <a href="/signup/">Sign Up</a>
         <a href="/orders/">My Orders</a>
         <a href="/cart/">Cart</a>
+        <a href="/my-dashboard/">My Dashboard</a>
+      </div>
+
+      <div class="footer-links">
+        <h4>Rewards Club</h4>
+        <a href="/rewards-club/rules/">How It Works</a>
+        <a href="/my-dashboard/">My Rewards</a>
+        <a href="/signup/">Join Rewards Club</a>
       </div>
 
       <div class="footer-links">
@@ -399,6 +472,7 @@
       <div style="display:flex;gap:20px;flex-wrap:wrap;justify-content:center;">
         <a href="/policy/" style="color:var(--text-muted);font-size:13px;transition:color 0.2s;" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--text-muted)'">Return Policy</a>
         <a href="/faq/" style="color:var(--text-muted);font-size:13px;transition:color 0.2s;" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--text-muted)'">FAQ</a>
+        <a href="/rewards-club/rules/" style="color:var(--text-muted);font-size:13px;transition:color 0.2s;" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--text-muted)'">Rewards Club</a>
         <span style="color:var(--text-muted);font-size:13px;">✨ Where Trends Light Up Your Life ✨</span>
       </div>
     </div>

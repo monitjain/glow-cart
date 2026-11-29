@@ -44,7 +44,7 @@ class ProductImage(models.Model):
 
 class Order(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
-
+    delivered_at = models.DateTimeField(null=True, blank=True)
     STATUS_CHOICES = [
     ('Pending',          'Pending'),
     ('Confirmed',        'Confirmed'),
@@ -192,3 +192,164 @@ class BankDetails(models.Model):
 
     def __str__(self):
         return f"Bank details for user #{self.user_id}"
+
+class LoyaltyProfile(models.Model):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='loyalty_profile'
+    )
+    joined_at = models.DateTimeField(auto_now_add=True)
+    level_four_permanent = models.BooleanField(default=False)
+    level_four_achieved_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    def __str__(self):
+        return f"Rewards Profile - {self.user.username}"
+
+
+class LoyaltyOrderCredit(models.Model):
+    STATUS_CHOICES = [
+        ('Provisional', 'Provisional'),
+        ('Confirmed', 'Confirmed'),
+        ('On Hold', 'On Hold'),
+        ('Revoked', 'Revoked'),
+    ]
+
+    order = models.OneToOneField(
+        Order,
+        on_delete=models.CASCADE,
+        related_name='loyalty_credit'
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='loyalty_order_credits'
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='Provisional'
+    )
+    delivered_at = models.DateTimeField()
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revocation_reason = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Order #{self.order_id} - {self.status}"
+
+
+class LoyaltyGiftConfig(models.Model):
+    LEVEL_CHOICES = [
+        (1, 'Level 1 - Glow Starter'),
+        (2, 'Level 2 - Glow Insider'),
+        (3, 'Level 3 - Glow Elite'),
+        (4, 'Level 4 - Glow VIP'),
+    ]
+
+    MILESTONE_CHOICES = [
+        (5, '5 Orders'),
+        (10, '10 Orders'),
+        (15, '15 Orders'),
+        (20, '20 Orders'),
+    ]
+
+    level = models.PositiveSmallIntegerField(
+        choices=LEVEL_CHOICES,
+        unique=True
+    )
+    milestone_orders = models.PositiveSmallIntegerField(
+        choices=MILESTONE_CHOICES,
+        unique=True
+    )
+    gift_name = models.CharField(max_length=150, blank=True, default='')
+    description = models.TextField(blank=True, default='')
+    image = models.ImageField(
+        upload_to='rewards/gifts/',
+        blank=True,
+        null=True
+    )
+    stock = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Level {self.level} - {self.gift_name or 'Gift not configured'}"
+
+
+class LoyaltyReward(models.Model):
+    STATUS_CHOICES = [
+        ('Available', 'Available'),
+        ('Claimed', 'Claimed'),
+        ('Assigned', 'Assigned to Order'),
+        ('Packed', 'Packed'),
+        ('Fulfilled', 'Fulfilled'),
+        ('Revoked', 'Revoked'),
+        ('Expired', 'Expired'),
+        ('Review Required', 'Review Required'),
+    ]
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='loyalty_rewards'
+    )
+    milestone_credit = models.OneToOneField(
+        LoyaltyOrderCredit,
+        on_delete=models.CASCADE,
+        related_name='reward'
+    )
+    milestone_level = models.PositiveSmallIntegerField(
+        choices=LoyaltyGiftConfig.LEVEL_CHOICES
+    )
+    milestone_orders = models.PositiveSmallIntegerField(
+        choices=LoyaltyGiftConfig.MILESTONE_CHOICES
+    )
+    coupon_code = models.CharField(
+        max_length=32,
+        unique=True,
+        null=True,
+        blank=True
+    )
+    gift_name_snapshot = models.CharField(
+        max_length=150,
+        blank=True,
+        default=''
+    )
+    gift_description_snapshot = models.TextField(
+        blank=True,
+        default=''
+    )
+    gift_image_snapshot = models.CharField(
+        max_length=255,
+        blank=True,
+        default=''
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='Available'
+    )
+    stock_reserved = models.BooleanField(default=False)
+    assigned_order = models.ForeignKey(
+        Order,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='loyalty_rewards'
+    )
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    redeemed_at = models.DateTimeField(null=True, blank=True)
+    admin_note = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return (
+            f"{self.user.username} - "
+            f"Level {self.milestone_level} Reward"
+        )
