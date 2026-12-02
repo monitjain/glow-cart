@@ -29,6 +29,9 @@
     .badge-confirmed{background:rgba(77,182,172,0.15);color:var(--teal);border:1px solid rgba(77,182,172,0.3)}
     .badge-shipped{background:rgba(100,149,237,0.15);color:#6495ed;border:1px solid rgba(100,149,237,0.3)}
     .badge-delivered{background:rgba(46,204,113,0.15);color:#2ecc71;border:1px solid rgba(46,204,113,0.3)}
+    .badge-accepted{background:rgba(100,149,237,0.15);color:#6495ed;border:1px solid rgba(100,149,237,0.3)}
+.badge-pickup-scheduled{background:rgba(212,175,55,0.15);color:var(--gold);border:1px solid rgba(212,175,55,0.3)}
+.badge-cancelled{background:rgba(231,76,60,0.15);color:#e57373;border:1px solid rgba(231,76,60,0.3)}
     .status-form{display:flex;align-items:center;gap:8px}
     .status-select{background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-family:'Poppins',sans-serif;font-size:13px;cursor:pointer}
     .status-select:focus{outline:none;border-color:var(--gold)}
@@ -127,14 +130,22 @@
               <td><span class="badge badge-{{ order.status|lower }}">{{ order.status }}</span></td>
               <td style="font-size:12px;color:var(--teal);">{{ order.tracking_id|default:"—" }}</td>
               <td>
+                {% if order.status == 'Cancelled' %}
+  <span style="color:#e57373;font-size:12px;font-weight:600;">
+    Order Cancelled — Locked
+  </span>
+{% else %}
                 <form method="POST" action="{% url 'update_order_status' order.id %}" class="status-form" style="flex-direction:column;gap:6px;align-items:flex-start;">
+                  {% endif %}
                   {% csrf_token %}
                   <div style="display:flex;gap:8px;align-items:center;">
                     <select name="status" class="status-select">
-                      <option value="Pending"   {% if order.status == 'Pending'   %}selected{% endif %}>Pending</option>
-                      <option value="Confirmed" {% if order.status == 'Confirmed' %}selected{% endif %}>Confirmed</option>
-                      <option value="Shipped"   {% if order.status == 'Shipped'   %}selected{% endif %}>Shipped</option>
-                      <option value="Delivered" {% if order.status == 'Delivered' %}selected{% endif %}>Delivered</option>
+                     <option value="Pending" {% if order.status == 'Pending' %}selected{% endif %}>Pending</option>
+<option value="Confirmed" {% if order.status == 'Confirmed' %}selected{% endif %}>Confirmed</option>
+<option value="Accepted" {% if order.status == 'Accepted' %}selected{% endif %}>Accepted</option>
+<option value="Pickup Scheduled" {% if order.status == 'Pickup Scheduled' %}selected{% endif %}>Pickup Scheduled</option>
+<option value="Shipped" {% if order.status == 'Shipped' %}selected{% endif %}>Shipped</option>
+<option value="Delivered" {% if order.status == 'Delivered' %}selected{% endif %}>Delivered</option>
                     </select>
                     <button type="submit" class="update-btn">Save</button>
                   </div>

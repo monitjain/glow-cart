@@ -4,7 +4,6 @@ from django.urls import path
 from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
-
 from store import views
 
 
@@ -16,6 +15,7 @@ urlpatterns = [
     path('checkout/', views.checkout, name='checkout'),
     path('success/', views.success, name='success'),
     path('policy/', views.policy, name='policy'),
+    path('terms/', views.terms_and_conditions, name='terms'),
     path('faq/', views.faq, name='faq'),
 
     path(
@@ -24,6 +24,7 @@ urlpatterns = [
             template_name='login.html',
             next_page='/'
         ),
+
         name='login'
     ),
     path(
@@ -34,6 +35,11 @@ urlpatterns = [
 
     path('signup/', views.signup, name='signup'),
     path('orders/', views.my_orders, name='orders'),
+    path(
+    'orders/cancel/<int:order_id>/',
+    views.cancel_order,
+    name='cancel_order'
+),
     path('my-dashboard/', views.user_dashboard, name='user_dashboard'),
 
     path(

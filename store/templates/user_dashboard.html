@@ -370,6 +370,27 @@
                   🔄 Return/Exchange
                 </a>
               {% endif %}
+              {% if order.can_cancel %}
+  <form method="POST"
+        action="{% url 'cancel_order' order.id %}"
+        onsubmit="return confirm('Are you sure you want to cancel Order #{{ order.id }}?');"
+        style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+    {% csrf_token %}
+
+    <input
+      type="text"
+      name="cancellation_reason"
+      placeholder="Cancellation reason (optional)"
+      maxlength="1000"
+      style="max-width:180px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-size:11px;"
+    >
+
+    <button type="submit"
+            style="padding:7px 14px;background:rgba(220,70,70,0.12);border:1px solid rgba(220,70,70,0.5);color:#e57373;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;">
+      Cancel Order
+    </button>
+  </form>
+{% endif %}
             </div>
           </div>
 

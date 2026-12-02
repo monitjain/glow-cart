@@ -85,71 +85,100 @@
     .product-reviews {
       max-width: 1100px;
       margin: 45px auto;
-      padding: 25px;
-      border-radius: 12px;
-      background: #fff;
-      box-shadow: 0 3px 18px rgba(0,0,0,0.06);
+      padding: 28px;
+      border-radius: 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 35px rgba(0,0,0,0.18);
+      color: var(--text);
     }
 
     .product-reviews h3 {
       font-family: 'Playfair Display', serif;
+      color: var(--gold);
       margin-bottom: 18px;
+      font-size: 24px;
     }
 
     .review-summary {
       margin-bottom: 25px;
+      color: var(--text-muted);
     }
 
     .review-form {
       margin: 25px 0;
-      padding: 20px;
-      border: 1px solid #eee;
-      border-radius: 10px;
+      padding: 22px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .review-form h4 {
+      color: var(--text);
+      margin-bottom: 16px;
     }
 
     .review-form label {
       display: block;
       margin-bottom: 8px;
+      color: var(--text);
       font-weight: 500;
     }
 
-    .review-form textarea {
+    .review-form textarea,
+    .review-form select {
+      display: block;
       width: 100%;
-      min-height: 100px;
-      padding: 12px;
-      margin: 10px 0;
-      border: 1px solid #ddd;
-      border-radius: 8px;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      margin: 10px 0 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
       font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+    }
+
+    .review-form select option {
+      background: #162030;
+      color: #e8e8e8;
+    }
+
+    .review-form textarea {
+      min-height: 110px;
       resize: vertical;
     }
 
-    .review-form select {
-      padding: 9px;
-      border: 1px solid #ddd;
-      border-radius: 7px;
-      font-family: 'Poppins', sans-serif;
+    .review-form textarea:focus,
+    .review-form select:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(212,175,55,0.1);
     }
 
     .review-form button {
       display: inline-block;
-      padding: 11px 22px;
-      border: none;
-      border-radius: 7px;
-      background: #1a2637;
-      color: white;
+      padding: 12px 24px;
+      border: 1px solid var(--gold);
+      border-radius: 30px;
+      background: linear-gradient(135deg, var(--gold), #c9a227);
+      color: #0D1B2A;
       cursor: pointer;
       font-family: 'Poppins', sans-serif;
+      font-weight: 600;
+      transition: var(--transition);
     }
 
     .review-form button:hover {
-      background: #d4af37;
-      color: #1a2637;
+      transform: translateY(-2px);
+      opacity: 0.92;
     }
 
     .single-review {
-      padding: 17px 0;
-      border-bottom: 1px solid #eee;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
     }
 
     .single-review:last-child {
@@ -157,21 +186,27 @@
     }
 
     .single-review strong {
-      color: #1a2637;
+      color: var(--text);
+    }
+
+    .single-review p {
+      color: var(--text-muted);
+      line-height: 1.7;
+      margin: 8px 0;
     }
 
     .single-review .review-stars {
-      color: #d4af37;
+      color: var(--gold);
       margin: 5px 0;
     }
 
     .review-date {
-      color: #888;
+      color: var(--text-muted);
       font-size: 12px;
     }
 
     .no-reviews {
-      color: #777;
+      color: var(--text-muted);
       padding: 12px 0;
     }
 

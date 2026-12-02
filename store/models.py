@@ -52,6 +52,7 @@ class Order(models.Model):
     ('Pickup Scheduled', 'Pickup Scheduled'),
     ('Shipped',          'Shipped'),
     ('Delivered',        'Delivered'),
+    ('Cancelled',        'Cancelled'),
 ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
@@ -66,6 +67,8 @@ class Order(models.Model):
     items       = models.TextField()
     total       = models.IntegerField()
     status      = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Confirmed')
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.TextField(blank=True, default='')
     tracking_id = models.CharField(max_length=100, blank=True, default='')
     def __str__(self):
         return f"Order #{self.id} — {self.name}"

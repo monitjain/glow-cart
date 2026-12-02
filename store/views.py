@@ -7,14 +7,19 @@ from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 
 from django.shortcuts import render, get_object_or_404, redirect
+from django.conf import settings
 from django.contrib.auth import login
 from django.contrib import messages
+from PIL import Image, UnidentifiedImageError
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Sum, Avg, Count, F
 from django.db import models, transaction
 from django.core.mail import send_mail
 from django.http import JsonResponse
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from .models import (
@@ -39,120 +44,178 @@ from .bank_security import (
 logger = logging.getLogger(__name__)
 
 
-# ── Email helper ──────────────────────────────────────────────
+# â”€â”€ Email helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+
+
+
+
+def send_admin_new_order_email(order):
+    """Send a short new-order alert to Glow Cart admin."""
+
+    try:
+        try:
+            parsed_items = json.loads(order.items)
+            total_items = sum(
+                int(item.get('qty', 1))
+                for item in parsed_items
+            )
+        except (ValueError, TypeError, AttributeError):
+            total_items = 0
+
+        subject = f"New Order Received - Glow Cart #{order.id}"
+
+        body = (
+            "Hello Admin,\n\n"
+            "A new order has been successfully placed on Glow Cart.\n\n"
+            f"Order ID: #{order.id}\n"
+            f"Customer Name: {order.name}\n"
+            f"Phone: {order.phone}\n"
+            f"Order Value: Rs. {order.total}\n"
+            f"Total Items: {total_items}\n"
+            f"Order Status: {order.status}\n\n"
+            "Please log in to your Glow Cart admin dashboard "
+            "to view the complete order details and process it.\n\n"
+            "Glow Cart Admin Notification"
+        )
+
+        send_mail(
+            subject=subject,
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[settings.ADMIN_NOTIFICATION_EMAIL],
+            fail_silently=False,
+        )
+
+        logger.info("Admin notification sent for Order #%s", order.id)
+
+    except Exception:
+        logger.exception(
+            "Admin notification failed for Order #%s",
+            order.id
+        )
+
 
 def send_order_email(order, recipient, event='confirmed', tracking_id=''):
-    """Send order status email. event: confirmed | pending | shipped | delivered"""
+    """Send customer order status emails."""
 
     try:
         parsed_items = json.loads(order.items)
         item_lines = '\n'.join(
-            f"  • {i.get('name')} x{i.get('qty', 1)}  ₹{i.get('price')}"
-            for i in parsed_items
+            f"  - {item.get('name')} x{item.get('qty', 1)} "
+            f"Rs. {item.get('price')}"
+            for item in parsed_items
         )
     except (ValueError, TypeError):
         item_lines = order.items
 
-    divider = '─' * 42
+    divider = '-' * 42
 
     if event == 'confirmed':
-        subject = f"✅ Order Confirmed – Glow Cart (Order #{order.id})"
+        subject = f"Order Confirmed - Glow Cart (Order #{order.id})"
         body = (
             f"Dear {order.name},\n\n"
-            f"Thank you for shopping with Glow Cart! 🛍️\n"
-            f"Your order has been confirmed and is being processed.\n\n"
+            "Thank you for shopping with Glow Cart!\n"
+            "Your order has been confirmed and is being processed.\n\n"
             f"{'=' * 42}\n"
-            f"  ORDER #{order.id} — CONFIRMED\n"
+            f"ORDER #{order.id} - CONFIRMED\n"
             f"{'=' * 42}\n"
             f"{item_lines}\n"
             f"{divider}\n"
-            f"  Total Payable : ₹{order.total}\n"
-            f"  Payment Mode  : Cash on Delivery (COD)\n"
+            f"Total Payable: Rs. {order.total}\n"
+            "Payment Mode: Cash on Delivery (COD)\n"
             f"{'=' * 42}\n\n"
-            f"  Delivery Address : {order.address}\n"
-            f"  Phone            : {order.phone}\n\n"
-            f"We will notify you once your order is shipped. 🚚\n\n"
+            f"Delivery Address: {order.address}\n"
+            f"Phone: {order.phone}\n\n"
+            "We will notify you once your order is shipped.\n\n"
         )
 
     elif event == 'pending':
-        subject = f"⏳ Order Received – Glow Cart (Order #{order.id})"
+        subject = f"Order Received - Glow Cart (Order #{order.id})"
         body = (
             f"Dear {order.name},\n\n"
-            f"We have received your order and it is currently pending review.\n\n"
-            f"  Order ID : #{order.id}\n"
-            f"  Total    : ₹{order.total}\n"
-            f"  Status   : Pending\n\n"
-            f"You will receive another email once your order is confirmed.\n\n"
+            "We have received your order and it is currently pending review.\n\n"
+            f"Order ID: #{order.id}\n"
+            f"Total: Rs. {order.total}\n"
+            "Status: Pending\n\n"
+            "You will receive another email once your order is confirmed.\n\n"
         )
 
     elif event == 'shipped':
-        subject = f"🚚 Your Order is Shipped – Glow Cart (Order #{order.id})"
+        subject = f"Your Order is Shipped - Glow Cart (Order #{order.id})"
+
         xpressbees_url = (
             f"https://www.xpressbees.com/shipment/tracking?awb={tracking_id}"
             if tracking_id else ""
         )
+
         tracking_section = (
-            f"\n  Courier Partner : Xpressbees\n"
-            f"  Tracking ID     : {tracking_id}\n"
-            f"  Track Here      : {xpressbees_url}\n"
-        ) if tracking_id else "\n  Tracking details will be updated shortly.\n"
+            f"\nCourier Partner: Xpressbees\n"
+            f"Tracking ID: {tracking_id}\n"
+            f"Track Here: {xpressbees_url}\n"
+            if tracking_id else
+            "\nTracking details will be updated shortly.\n"
+        )
 
         body = (
             f"Dear {order.name},\n\n"
-            f"Great news! Your order has been shipped. 🎉\n\n"
+            "Great news! Your order has been shipped.\n\n"
             f"{'=' * 42}\n"
-            f"  ORDER #{order.id} — SHIPPED\n"
+            f"ORDER #{order.id} - SHIPPED\n"
             f"{'=' * 42}\n"
             f"{item_lines}\n"
             f"{divider}\n"
-            f"  Total : ₹{order.total}\n"
+            f"Total: Rs. {order.total}\n"
             f"{'=' * 42}\n"
             f"{tracking_section}\n"
-            f"  Delivery Address : {order.address}\n\n"
-            f"Expected delivery in 3–5 business days.\n\n"
+            f"Delivery Address: {order.address}\n\n"
+            "Expected delivery in 3-5 business days.\n\n"
         )
 
     elif event == 'delivered':
-        subject = f"🎉 Order Delivered – Glow Cart (Order #{order.id})"
+        subject = f"Order Delivered - Glow Cart (Order #{order.id})"
         body = (
             f"Dear {order.name},\n\n"
-            f"Your order has been delivered successfully! 🎊\n\n"
-            f"  Order ID : #{order.id}\n"
-            f"  Total    : ₹{order.total}\n\n"
-            f"We hope you love your purchase!\n"
-            f"Please leave a review — it helps us grow. ⭐\n\n"
+            "Your order has been delivered successfully!\n\n"
+            f"Order ID: #{order.id}\n"
+            f"Total: Rs. {order.total}\n\n"
+            "We hope you love your purchase!\n"
+            "Please leave a review - it helps us grow.\n\n"
         )
+
     else:
         return
 
     footer = (
         f"{divider}\n"
-        f"Thank you for shopping with Glow Cart\n"
-        f"✨ Where Trends Light Up Your Life ✨\n"
+        "Thank you for shopping with Glow Cart\n"
+        "Where Trends Light Up Your Life\n"
         f"{divider}\n"
-        f"Support: glowcart0811@gmail.com\n"
+        "Support: glowcart0811@gmail.com\n"
     )
 
     try:
         send_mail(
             subject=subject,
             message=body + footer,
-            from_email=None,
+            from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[recipient],
             fail_silently=False,
         )
+
         logger.info(
-            'Email sent to %s for order #%s event=%s',
+            "Email sent to %s for order #%s event=%s",
             recipient, order.id, event
         )
-    except Exception as e:
+
+    except Exception as error:
         logger.error(
-            'Email failed for order #%s event=%s: %s',
-            order.id, event, str(e)
+            "Email failed for order #%s event=%s: %s",
+            order.id, event, str(error)
         )
 
 
-# ── Visitor tracking helper ───────────────────────────────────
+# Visitor tracking helper
 
 def track_visitor(request):
     if not request.session.session_key:
@@ -167,7 +230,7 @@ def track_visitor(request):
     )
 
 
-# ── Public views ──────────────────────────────────────────────
+#  Public views
 
 def home(request):
     track_visitor(request)
@@ -224,6 +287,7 @@ def checkout(request):
             'reward_coupon', ''
         ).strip().upper()
 
+
         def checkout_error(message):
             return render(request, 'checkout.html', {
                 'is_first_order': not Order.objects.filter(
@@ -232,10 +296,16 @@ def checkout(request):
                 'error': message,
             })
 
+        if request.POST.get('terms_accepted') != 'on':
+            return checkout_error(
+                'Please accept the Terms & Conditions before placing your order.'
+            )
+
         if promo:
             return checkout_error(
                 'Promo codes are no longer available.'
             )
+
 
         if not all([name, street, city, state, pincode, phone]):
             return checkout_error(
@@ -352,10 +422,13 @@ def checkout(request):
                     product.stock -= quantities[product.id]
                     product.save(update_fields=['stock'])
 
-            recipient = request.user.email or email
-            if recipient:
-                send_order_email(order, recipient, event='confirmed')
+                transaction.on_commit(
+                    lambda order=order: send_admin_new_order_email(order)
+                )
 
+                recipient = request.user.email or email
+                if recipient:
+                    send_order_email(order, recipient, event='confirmed')
             return redirect('/review/order/')
 
         except ValueError as error:
@@ -374,6 +447,9 @@ def success(request):
 
 def policy(request):
     return render(request, 'policy.html')
+
+def terms_and_conditions(request):
+    return render(request, 'terms.html')
 
 
 def faq(request):
@@ -397,10 +473,24 @@ def signup(request):
                 'error': 'All fields are required.'
             })
 
+
         if password != password2:
             return render(request, 'signup.html', {
                 'error': 'Passwords do not match.'
             })
+
+        try:
+            validate_password(password)
+        except ValidationError as error:
+            return render(request, 'signup.html', {
+                'error': ' '.join(error.messages)
+            })
+
+        if User.objects.filter(username=username).exists():
+            return render(request, 'signup.html', {
+                'error': 'Username already taken.'
+            })
+
 
         if User.objects.filter(username=username).exists():
             return render(request, 'signup.html', {
@@ -445,12 +535,119 @@ def my_orders(request):
             'total': order.total,
             'status': order.status,
             'tracking_id': order.tracking_id,
+            'can_cancel': (
+    order.status in ('Pending', 'Confirmed')
+    and not order.tracking_id
+),
         })
 
     return render(request, 'orders.html', {'orders': orders})
 
 
-# ── Admin views ───────────────────────────────────────────────
+
+@login_required
+@require_POST
+def cancel_order(request, order_id):
+    with transaction.atomic():
+        order = get_object_or_404(
+            Order.objects.select_for_update(),
+            id=order_id,
+            user=request.user
+        )
+
+        if order.status not in ('Pending', 'Confirmed'):
+            messages.error(
+                request,
+                'This order can no longer be cancelled.'
+            )
+            return redirect('orders')
+
+        if order.tracking_id:
+            messages.error(
+                request,
+                'This order cannot be cancelled because tracking has been assigned.'
+            )
+            return redirect('orders')
+
+        reason = request.POST.get(
+            'cancellation_reason', ''
+        ).strip()[:1000]
+
+        try:
+            items = json.loads(order.items)
+
+            if not isinstance(items, list) or not items:
+                raise ValueError
+
+            product_quantities = {}
+
+            for item in items:
+                if not isinstance(item, dict):
+                    raise ValueError
+
+                product_id = item.get('id')
+                qty = item.get('qty')
+
+                if (
+                    not isinstance(product_id, int)
+                    or isinstance(product_id, bool)
+                    or product_id <= 0
+                    or not isinstance(qty, int)
+                    or isinstance(qty, bool)
+                    or not 0 < qty <= 100
+                ):
+                    raise ValueError
+
+                product_quantities[product_id] = (
+                    product_quantities.get(product_id, 0) + qty
+                )
+
+        except (ValueError, TypeError):
+            messages.error(
+                request,
+                'Order items could not be verified. Please contact support.'
+            )
+            return redirect('orders')
+
+        products = list(
+            Product.objects.select_for_update().filter(
+                id__in=product_quantities.keys()
+            )
+        )
+
+        # Do not cancel or restore partial stock if any product is missing.
+        if len(products) != len(product_quantities):
+            messages.error(
+                request,
+                'Some order products could not be found. Please contact support.'
+            )
+            return redirect('orders')
+
+        for product in products:
+            if product.stock is not None:
+                product.stock += product_quantities[product.id]
+                product.save(update_fields=['stock'])
+
+        order.status = 'Cancelled'
+        order.cancelled_at = timezone.now()
+        order.cancellation_reason = reason
+
+        order.save(update_fields=[
+            'status',
+            'cancelled_at',
+            'cancellation_reason',
+        ])
+
+    messages.success(
+        request,
+        f'Order #{order.id} has been cancelled successfully.'
+    )
+
+    return redirect('orders')
+
+
+#  Admin views
+
 
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
 def dashboard(request):
@@ -460,13 +657,278 @@ def dashboard(request):
     live_count = SiteVisitor.objects.count()
     live_visitors = SiteVisitor.objects.order_by('-last_seen')[:20]
 
-    total_orders = Order.objects.count()
-    total_revenue = Order.objects.aggregate(
-        rev=Sum('total')
-    )['rev'] or 0
+    # Exclude cancelled orders from all sales analytics.
+    sales_orders = Order.objects.exclude(
+        status='Cancelled'
+    ).order_by('-created_at')
+
+    total_orders = sales_orders.count()
+
+    total_revenue = Order.objects.exclude(
+    status='Cancelled'
+).aggregate(
+    rev=Sum('total')
+)['rev'] or 0
+
+    total_units_sold = 0
+    product_stats = {}
+
+    # Include all products so unsold products can appear
+    # in the slowest-selling products list.
+    for product in Product.objects.all():
+        product_stats[product.id] = {
+            'product_id': product.id,
+            'name': product.name,
+            'units_sold': 0,
+            'revenue': Decimal('0'),
+            'order_count': 0,
+        }
+
+    # Monthly sales: current month and previous five months.
+    now = timezone.localtime(timezone.now())
+    current_month_index = now.year * 12 + now.month - 1
+
+    monthly_sales = []
+
+    for offset in range(5, -1, -1):
+        month_index = current_month_index - offset
+        year = month_index // 12
+        month = month_index % 12 + 1
+
+        monthly_sales.append({
+            'year': year,
+            'month': month,
+            'label': timezone.datetime(
+                year, month, 1
+            ).strftime('%b %Y'),
+            'revenue': 0,
+            'orders': 0,
+        })
+
+    monthly_lookup = {
+        (item['year'], item['month']): item
+        for item in monthly_sales
+    }
+
+    # Parse historical order item snapshots.
+    for order in sales_orders:
+        try:
+            items = json.loads(order.items)
+
+            if not isinstance(items, list):
+                continue
+
+        except (ValueError, TypeError):
+            continue
+
+        order_product_ids = set()
+
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+
+            product_id = item.get('id')
+            qty = item.get('qty')
+            price = item.get('price')
+
+            if (
+                not isinstance(product_id, int)
+                or isinstance(product_id, bool)
+                or not isinstance(qty, int)
+                or isinstance(qty, bool)
+                or qty <= 0
+                or qty > 100
+            ):
+                continue
+
+            try:
+                item_revenue = Decimal(str(price)) * qty
+            except (InvalidOperation, TypeError, ValueError):
+                continue
+
+            if not item_revenue.is_finite():
+                continue
+
+            if product_id not in product_stats:
+                product_stats[product_id] = {
+                    'product_id': product_id,
+                    'name': str(item.get('name') or 'Unknown Product'),
+                    'units_sold': 0,
+                    'revenue': Decimal('0'),
+                    'order_count': 0,
+                }
+
+            stats = product_stats[product_id]
+            stats['units_sold'] += qty
+            stats['revenue'] += item_revenue
+
+            total_units_sold += qty
+            order_product_ids.add(product_id)
+
+        for product_id in order_product_ids:
+            product_stats[product_id]['order_count'] += 1
+
+        # Monthly figures use order totals, not product subtotals.
+        if order.created_at:
+            order_date = timezone.localtime(order.created_at)
+            month_data = monthly_lookup.get(
+                (order_date.year, order_date.month)
+            )
+
+            if month_data:
+                month_data['revenue'] += order.total
+                month_data['orders'] += 1
+
+    # Best-selling: highest units sold first.
+    best_selling_products = sorted(
+        product_stats.values(),
+        key=lambda item: (
+            -item['units_sold'],
+            -item['revenue']
+        )
+    )[:5]
+
+    # Slowest-selling: lowest units sold first.
+    slowest_selling_products = sorted(
+        product_stats.values(),
+        key=lambda item: (
+            item['units_sold'],
+            item['revenue'],
+            item['name'].lower()
+        )
+    )[:5]
+
+    for item in best_selling_products + slowest_selling_products:
+        item['revenue'] = round(item['revenue'], 2)
+
+    max_monthly_revenue = max(
+        (item['revenue'] for item in monthly_sales),
+        default=0
+    )
+
+    for item in monthly_sales:
+        item['bar_height'] = (
+            round(item['revenue'] / max_monthly_revenue * 100)
+            if max_monthly_revenue else 0
+        )
 
     total_users = User.objects.count()
     total_products = Product.objects.count()
+        # Product-wise sales analytics. Cancelled orders are excluded.
+    sales_by_product = {}
+
+    for product in Product.objects.all():
+        sales_by_product[product.name] = {
+            'name': product.name,
+            'units_sold': 0,
+            'revenue': Decimal('0'),
+            'order_ids': set(),
+        }
+
+    sales_orders = Order.objects.exclude(
+        status='Cancelled'
+    ).order_by('-created_at')
+
+    # Last 7 days, including today.
+    today = timezone.localdate()
+    daily_sales = {}
+
+    for offset in range(6, -1, -1):
+        day = today - timedelta(days=offset)
+        daily_sales[day] = {
+            'date': day.strftime('%d %b'),
+            'orders': 0,
+            'revenue': Decimal('0'),
+        }
+
+    for order in sales_orders:
+        try:
+            items = json.loads(order.items)
+            if not isinstance(items, list):
+                continue
+        except (ValueError, TypeError):
+            continue
+
+        order_has_valid_item = False
+
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+
+            name = str(item.get('name', '')).strip()
+            try:
+                qty = int(item.get('qty', 0))
+                price = Decimal(str(item.get('price', 0)))
+            except (ValueError, TypeError, InvalidOperation):
+                continue
+
+            if not name or qty <= 0 or price < 0:
+                continue
+
+            if name not in sales_by_product:
+                sales_by_product[name] = {
+                    'name': name,
+                    'units_sold': 0,
+                    'revenue': Decimal('0'),
+                    'order_ids': set(),
+                }
+
+            product_sales = sales_by_product[name]
+            product_sales['units_sold'] += qty
+            product_sales['revenue'] += price * qty
+            product_sales['order_ids'].add(order.id)
+            order_has_valid_item = True
+
+        if (
+            order_has_valid_item
+            and order.created_at
+            and timezone.localtime(order.created_at).date() in daily_sales
+        ):
+            order_day = timezone.localtime(order.created_at).date()
+            daily_sales[order_day]['orders'] += 1
+            daily_sales[order_day]['revenue'] += Decimal(str(order.total or 0))
+
+    product_sales_list = [
+        {
+            'name': data['name'],
+            'units_sold': data['units_sold'],
+            'revenue': data['revenue'],
+            'order_count': len(data['order_ids']),
+        }
+        for data in sales_by_product.values()
+    ]
+
+    top_selling_products = sorted(
+        product_sales_list,
+        key=lambda item: (item['units_sold'], item['revenue']),
+        reverse=True
+    )[:5]
+
+    bottom_selling_products = sorted(
+        product_sales_list,
+        key=lambda item: (item['units_sold'], item['revenue'])
+    )[:5]
+
+    daily_sales_list = [
+        {
+            **data,
+            'revenue': data['revenue'],
+        }
+        for data in daily_sales.values()
+    ]
+
+    sales_summary = {
+        'units_sold': sum(
+            item['units_sold'] for item in product_sales_list
+        ),
+        'revenue': sum(
+            (item['revenue'] for item in product_sales_list),
+            Decimal('0')
+        ),
+        'products_sold': sum(
+            1 for item in product_sales_list if item['units_sold'] > 0
+        ),
+    }
 
     status_counts = {
         'Pending': Order.objects.filter(status='Pending').count(),
@@ -513,8 +975,16 @@ def dashboard(request):
     return render(request, 'dashboard.html', {
         'total_orders': total_orders,
         'total_revenue': total_revenue,
+        'total_units_sold': total_units_sold,
+        'best_selling_products': best_selling_products,
+        'slowest_selling_products': slowest_selling_products,
+        'monthly_sales': monthly_sales,
         'total_users': total_users,
         'total_products': total_products,
+        'sales_summary': sales_summary,
+        'top_selling_products': top_selling_products,
+        'bottom_selling_products': bottom_selling_products,
+        'daily_sales': daily_sales_list,
         'pending_refunds': pending_refunds,
         'status_counts': status_counts,
         'latest_orders': latest_orders,
@@ -524,6 +994,7 @@ def dashboard(request):
         'return_counts': return_counts,
         'latest_returns': latest_returns,
     })
+
 
 
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
@@ -609,7 +1080,7 @@ def order_details(request, order_id):
     })
 
 
-# ── Rewards Club logic ────────────────────────────────────────
+# â”€â”€ Rewards Club logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @transaction.atomic
 def unlock_loyalty_milestone(user):
@@ -711,18 +1182,67 @@ def unlock_loyalty_milestone(user):
     return created_rewards
 
 
+
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
+@require_POST
 def update_order_status(request, order_id):
-    order = get_object_or_404(Order, id=order_id)
+    with transaction.atomic():
+        order = get_object_or_404(
+            Order.objects.select_for_update(),
+            id=order_id
+        )
 
-    if request.method == 'POST':
-        new_status = request.POST.get('status')
-        tracking_id = request.POST.get('tracking_id', '').strip()
+        if request.method == 'POST':
+            new_status = request.POST.get('status')
+            tracking_id = request.POST.get(
+                'tracking_id', ''
+            ).strip()
 
-        if new_status in [
-            'Pending', 'Confirmed', 'Shipped', 'Delivered'
-        ]:
+            # Cancelled orders can never be reactivated.
+            if order.status == 'Cancelled':
+                messages.error(
+                    request,
+                    'Cancelled orders cannot be reactivated.'
+                )
+                return redirect('manage_orders')
+
+            allowed_statuses = [
+                'Pending',
+                'Confirmed',
+                'Accepted',
+                'Pickup Scheduled',
+                'Shipped',
+                'Delivered',
+            ]
+
+            if new_status not in allowed_statuses:
+                messages.error(
+                    request,
+                    'Invalid order status.'
+                )
+                return redirect('manage_orders')
+
+            # Prevent moving an order backwards in fulfilment.
+            status_order = {
+                'Pending': 0,
+                'Confirmed': 1,
+                'Accepted': 2,
+                'Pickup Scheduled': 3,
+                'Shipped': 4,
+                'Delivered': 5,
+            }
+
             old_status = order.status
+
+            if (
+                old_status in status_order
+                and status_order[new_status] < status_order[old_status]
+            ):
+                messages.error(
+                    request,
+                    'Order status cannot be moved backwards.'
+                )
+                return redirect('manage_orders')
 
             order.status = new_status
 
@@ -735,7 +1255,7 @@ def update_order_status(request, order_id):
 
             order.save()
 
-            # Only registered non-staff customers qualify for Rewards Club.
+            # Preserve existing Rewards Club delivery credit behaviour.
             if (
                 new_status == 'Delivered'
                 and old_status != 'Delivered'
@@ -772,6 +1292,25 @@ def update_order_status(request, order_id):
 
     return redirect('manage_orders')
 
+def validate_uploaded_image(uploaded_file):
+    if uploaded_file.size > 5 * 1024 * 1024:
+        raise ValueError('Each image must be 5 MB or smaller.')
+
+    try:
+        uploaded_file.seek(0)
+
+        with Image.open(uploaded_file) as img:
+            if img.format not in ('JPEG', 'PNG', 'WEBP'):
+                raise ValueError(
+                    'Only JPG, PNG and WEBP images are allowed.'
+                )
+            img.verify()
+
+        uploaded_file.seek(0)
+
+    except (UnidentifiedImageError, OSError):
+        raise ValueError('The uploaded file is not a valid image.')
+
 
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
 def manage_products(request):
@@ -795,8 +1334,21 @@ def manage_products(request):
         description = request.POST.get('description', '').strip()
         is_active = request.POST.get('is_active') == 'on'
         image = request.FILES.get('image')
+        additional_images = request.FILES.getlist('additional_images')[:4]
 
-        if not name or not price:
+        try:
+            if image:
+                validate_uploaded_image(image)
+
+            for extra_image in additional_images:
+                validate_uploaded_image(extra_image)
+
+        except ValueError as validation_error:
+            error = str(validation_error)
+
+        if error:
+            pass
+        elif not name or not price:
             error = 'Product name and price are required.'
         else:
             try:
@@ -834,8 +1386,6 @@ def manage_products(request):
 
                     product.save()
 
-                    additional_images = request.FILES.getlist('additional_images')[:4]
-
                     for extra_image in additional_images:
                         ProductImage.objects.create(
                             product=product,
@@ -856,13 +1406,12 @@ def manage_products(request):
     })
 
 
+
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
+@require_POST
 def delete_product(request, product_id):
     product = get_object_or_404(Product, id=product_id)
-
-    if request.method == 'POST':
-        product.delete()
-
+    product.delete()
     return redirect('manage_products')
 
 
@@ -907,9 +1456,15 @@ def manage_rewards(request):
         stock_value = request.POST.get('stock', '').strip()
         image = request.FILES.get('image')
 
+        if image:
+            try:
+                validate_uploaded_image(image)
+            except ValueError as error:
+                messages.error(request, str(error))
+                return redirect('manage_rewards')
+
         try:
             stock = int(stock_value)
-
             if stock < 0:
                 raise ValueError
 
@@ -1011,9 +1566,10 @@ def manage_rewards(request):
     )
 
 
-# ── Return / Exchange / Replace ───────────────────────────────
+# â”€â”€ Return / Exchange / Replace â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @login_required
+@require_POST
 def submit_return_request(request, order_id):
     order = get_object_or_404(
         Order,
@@ -1299,6 +1855,7 @@ def refund_details(request, rr_id):
 
 
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
+@require_POST
 def update_refund(request, rr_id):
     if request.method != 'POST':
         return redirect('manage_refunds')
@@ -1321,6 +1878,13 @@ def update_refund(request, rr_id):
             'refund_transaction_reference', ''
         ).strip()
         admin_note = request.POST.get('refund_admin_note', '').strip()
+        if len(admin_note) > 1000:
+            messages.error(request, 'Admin note cannot exceed 1000 characters.')
+            return redirect('refund_details', rr_id=rr.id)
+
+        if len(transaction_reference) > 100:
+            messages.error(request, 'Transaction reference cannot exceed 100 characters.')
+            return redirect('refund_details', rr_id=rr.id)
 
         if new_status not in ['Pending', 'Processing', 'Completed', 'Failed']:
             messages.error(request, 'Invalid refund status.')
@@ -1394,6 +1958,7 @@ def update_refund(request, rr_id):
 
 
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
+@require_POST
 def update_return_status(request, rr_id):
     rr = get_object_or_404(ReturnRequest, id=rr_id)
 
@@ -1576,93 +2141,85 @@ def update_return_status(request, rr_id):
 
 
 def send_return_email(rr, recipient, event='submitted'):
-    divider = '─' * 42
+    if not recipient:
+        return
+
+    order_id = rr.order.id
     type_label = rr.request_type
 
     if event == 'submitted':
         subject = (
-            f"🔄 {type_label} Request Received – "
-            f"Glow Cart (Order #{rr.order.id})"
+            f"{type_label} Request Received - "
+            f"Glow Cart (Order #{order_id})"
         )
-        body = (
-            f"Dear {rr.user.username},\n\n"
-            f"We have received your {type_label} request "
-            f"for Order #{rr.order.id}.\n\n"
-            f"  Request Type : {type_label}\n"
-            f"  Reason       : {rr.reason}\n"
-            f"  Status       : Pending Review\n\n"
-            f"Our team will review your request within 24-48 hours.\n\n"
+        message = (
+            f"Hello,\n\n"
+            f"Your {type_label.lower()} request for Order #{order_id} "
+            f"has been received successfully.\n\n"
+            f"Our team will review your request and update you shortly.\n"
         )
 
     elif event == 'approved':
         subject = (
-            f"✅ {type_label} Request Approved – "
-            f"Glow Cart (Order #{rr.order.id})"
+            f"{type_label} Request Approved - "
+            f"Glow Cart (Order #{order_id})"
         )
-        body = (
-            f"Dear {rr.user.username},\n\n"
-            f"Great news! Your {type_label} request has been APPROVED. 🎉\n\n"
-            f"  Order ID     : #{rr.order.id}\n"
-            f"  Request Type : {type_label}\n"
-            f"  Note         : "
-            f"{rr.admin_note or 'Our team will contact you shortly.'}\n\n"
-            f"Please wait for further instructions from our team.\n\n"
+        message = (
+            f"Hello,\n\n"
+            f"Your {type_label.lower()} request for Order #{order_id} "
+            f"has been approved.\n\n"
+            f"We will share further updates with you.\n"
         )
 
     elif event == 'rejected':
         subject = (
-            f"❌ {type_label} Request Update – "
-            f"Glow Cart (Order #{rr.order.id})"
+            f"{type_label} Request Update - "
+            f"Glow Cart (Order #{order_id})"
         )
-        body = (
-            f"Dear {rr.user.username},\n\n"
-            f"We regret to inform you that your {type_label} request "
+        message = (
+            f"Hello,\n\n"
+            f"Your {type_label.lower()} request for Order #{order_id} "
             f"could not be approved.\n\n"
-            f"  Order ID : #{rr.order.id}\n"
-            f"  Reason   : "
-            f"{rr.admin_note or 'Does not meet return policy criteria.'}\n\n"
-            f"For queries, contact us at glowcart0811@gmail.com\n\n"
+            f"For assistance, please contact our support team.\n"
         )
 
     elif event == 'completed':
         subject = (
-            f"🎉 {type_label} Completed – "
-            f"Glow Cart (Order #{rr.order.id})"
+            f"{type_label} Completed - "
+            f"Glow Cart (Order #{order_id})"
         )
-        body = (
-            f"Dear {rr.user.username},\n\n"
-            f"Your {type_label} request has been completed successfully!\n\n"
-            f"  Order ID : #{rr.order.id}\n"
-            f"  Note     : {rr.admin_note or 'Process completed.'}\n\n"
-            f"Thank you for your patience.\n\n"
+        message = (
+            f"Hello,\n\n"
+            f"Your {type_label.lower()} request for Order #{order_id} "
+            f"has been completed successfully.\n"
         )
 
     else:
         return
 
     footer = (
-        f"{divider}\n"
-        f"Glow Cart ✨ Where Trends Light Up Your Life\n"
-        f"Support: glowcart0811@gmail.com\n"
+        "\n------------------------------------------\n"
+        "Glow Cart - Where Trends Light Up Your Life\n"
+        "Support: glowcart0811@gmail.com\n"
     )
+
+    message += footer
 
     try:
         send_mail(
-            subject=subject,
-            message=body + footer,
-            from_email=None,
-            recipient_list=[recipient],
-            fail_silently=False
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [recipient],
+            fail_silently=False,
         )
-        logger.info(
-            'Return email sent to %s event=%s',
-            recipient, event
+    except Exception:
+        logger.exception(
+            "Failed to send return email for Order #%s",
+            order_id
         )
-    except Exception as e:
-        logger.error('Return email failed: %s', str(e))
 
-
-# ── Reviews ──────────────────────────────────────────────────
+# â”€â”€ Reviews â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 @login_required
 def order_review(request):
@@ -1761,7 +2318,7 @@ def reviews_api(request):
     return JsonResponse({'reviews': data})
 
 
-# ── User Dashboard ──────────────────────────────────────────
+#  User Dashboard
 
 @login_required
 def user_dashboard(request):
@@ -1784,6 +2341,10 @@ def user_dashboard(request):
             'status': order.status,
             'address': order.address,
             'tracking_id': order.tracking_id,
+            'can_cancel': (
+    order.status in ('Pending', 'Confirmed')
+    and not order.tracking_id
+),
         })
 
     return_requests = ReturnRequest.objects.filter(

@@ -8,18 +8,150 @@
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   <style>
-    .review-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .review-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 44px 40px; max-width: 520px; width: 100%; text-align: center; }
-    .review-icon { font-size: 56px; margin-bottom: 16px; }
-    .review-box h2 { font-family: 'Playfair Display', serif; font-size: 26px; color: #fff; margin-bottom: 8px; }
-    .review-box p { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; }
-    .stars-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 24px; }
-    .star-btn { font-size: 36px; color: var(--border); cursor: pointer; transition: color 0.15s; background: none; border: none; padding: 0; line-height: 1; }
-    .star-btn.active { color: var(--gold); }
-    textarea { width: 100%; padding: 14px 16px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 10px; font-family: 'Poppins', sans-serif; font-size: 14px; color: var(--text); resize: vertical; min-height: 110px; margin-bottom: 20px; outline: none; transition: border 0.2s; }
-    textarea:focus { border-color: var(--gold); }
-    .skip-btn { background: none; border: none; color: var(--text-muted); font-size: 13px; cursor: pointer; margin-top: 14px; text-decoration: underline; font-family: 'Poppins', sans-serif; }
-    .skip-btn:hover { color: var(--text); }
+    .review-page {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .review-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 44px 40px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.18);
+    }
+
+    .review-icon {
+      font-size: 56px;
+      margin-bottom: 16px;
+    }
+
+    .review-box h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 26px;
+      color: var(--gold);
+      margin-bottom: 10px;
+      line-height: 1.3;
+    }
+
+    .review-box p {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text-muted);
+      margin-bottom: 28px;
+    }
+
+    .stars-row {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .star-btn {
+      font-size: 36px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.15s, transform 0.15s;
+      background: none;
+      border: none;
+      padding: 4px;
+      line-height: 1;
+    }
+
+    .star-btn.active {
+      color: var(--gold);
+    }
+
+    .star-btn:hover {
+      transform: scale(1.12);
+    }
+
+    .star-btn:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    #review-comment {
+      display: block;
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text);
+      resize: vertical;
+      min-height: 110px;
+      margin-bottom: 20px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    #review-comment::placeholder {
+      color: var(--text-muted);
+    }
+
+    #review-comment:focus {
+      border-color: var(--gold);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .skip-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 13px;
+      cursor: pointer;
+      margin-top: 14px;
+      text-decoration: underline;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .skip-btn:hover {
+      color: var(--gold);
+    }
+
+    .skip-btn:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .review-page {
+        padding: 18px 14px;
+      }
+
+      .review-box {
+        padding: 32px 20px;
+      }
+
+      .review-box h2 {
+        font-size: 22px;
+      }
+
+      .review-icon {
+        font-size: 48px;
+      }
+
+      .stars-row {
+        gap: 6px;
+      }
+
+      .star-btn {
+        font-size: 32px;
+      }
+    }
   </style>
 </head>
 <body>

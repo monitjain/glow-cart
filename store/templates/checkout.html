@@ -253,12 +253,22 @@
     placeholder="Enter your surprise gift coupon"
     autocomplete="off"
   >
-  <small>Your unlocked surprise gift will be packed with this order.</small>
+    <small>Your unlocked surprise gift will be packed with this order.</small>
 </div>
 
-              <button type="submit" class="place-order-btn" id="place-order-btn">
-                Place Order →
-              </button>
+<div class="terms-consent">
+  <label>
+    <input type="checkbox" name="terms_accepted" value="on" required>
+    I agree to the
+    <a href="/terms/" target="_blank" rel="noopener">Terms &amp; Conditions</a>
+    and
+    <a href="/policy/" target="_blank" rel="noopener">Return &amp; Exchange Policy</a>.
+  </label>
+</div>
+
+<button type="submit" class="place-order-btn" id="place-order-btn">
+  Place Order →
+</button>
 
             </form>
           </div>

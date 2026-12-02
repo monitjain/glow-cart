@@ -749,6 +749,114 @@
         </div>
       </section>
 
+
+<!-- PRODUCT SALES ANALYTICS -->
+<div class="dash-section">
+    <div class="dash-section-title">
+        <h2>📊 Product Sales Analytics</h2>
+        <span>Last 7 days & lifetime product performance</span>
+    </div>
+
+    <div class="dash-stat-grid">
+        <div class="dash-stat-card">
+            <div class="dash-stat-label">Units Sold</div>
+            <div class="dash-stat-value">{{ sales_summary.units_sold }}</div>
+        </div>
+
+        <div class="dash-stat-card">
+            <div class="dash-stat-label">Products Sold</div>
+            <div class="dash-stat-value">{{ sales_summary.products_sold }}</div>
+        </div>
+
+        <div class="dash-stat-card">
+            <div class="dash-stat-label">Product Sales Value</div>
+            <div class="dash-stat-value">₹{{ sales_summary.revenue|floatformat:0 }}</div>
+        </div>
+    </div>
+
+    <div class="dash-table-card">
+        <h3>📈 Daily Sales — Last 7 Days</h3>
+        <div class="table-scroll">
+            <table class="dash-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Orders</th>
+                        <th>Revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in daily_sales %}
+                    <tr>
+                        <td>{{ day.date }}</td>
+                        <td>{{ day.orders }}</td>
+                        <td>₹{{ day.revenue|floatformat:0 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3">No sales data available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="dash-table-card">
+        <h3>🏆 Top Selling Products</h3>
+        <div class="table-scroll">
+            <table class="dash-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Units Sold</th>
+                        <th>Orders</th>
+                        <th>Revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in top_selling_products %}
+                    <tr>
+                        <td>{{ product.name }}</td>
+                        <td>{{ product.units_sold }}</td>
+                        <td>{{ product.order_count }}</td>
+                        <td>₹{{ product.revenue|floatformat:0 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4">No product sales yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="dash-table-card">
+        <h3>🐢 Lowest Selling Products</h3>
+        <div class="table-scroll">
+            <table class="dash-table">
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th>Units Sold</th>
+                        <th>Orders</th>
+                        <th>Revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in bottom_selling_products %}
+                    <tr>
+                        <td>{{ product.name }}</td>
+                        <td>{{ product.units_sold }}</td>
+                        <td>{{ product.order_count }}</td>
+                        <td>₹{{ product.revenue|floatformat:0 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4">No product data available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
       <!-- LIVE VISITORS -->
       <section class="dash-section">
 

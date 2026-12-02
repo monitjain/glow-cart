@@ -616,3 +616,140 @@ img { display: block; max-width: 100%; height: auto; }
         grid-template-columns: 1fr !important;
     }
 }
+
+
+
+/* GLOW CART GLOBAL CONSISTENCY PATCH */
+
+/* Consistent interaction and focus states */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+}
+
+button, input, select, textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Consistent form controls without overriding checkbox/radio styling */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]),
+select,
+textarea) {
+    max-width: 100%;
+    color: var(--text);
+    background-color: var(--card-bg);
+    border-color: var(--border);
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="hidden"]),
+select,
+textarea)::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+:where(input, select, textarea):focus {
+    border-color: var(--gold);
+}
+
+/* Keep media and long content inside their containers */
+img, video, iframe {
+    max-width: 100%;
+}
+
+:where(.detail-card, .order-card, .cart-item, .product-card,
+       .auth-card, .checkout-form, .order-summary, .dash-table-card) {
+    min-width: 0;
+}
+
+:where(p, a, span, td, th, label, strong) {
+    overflow-wrap: anywhere;
+}
+
+/* Safer table handling on narrow screens */
+.table-responsive,
+.table-scroll,
+.dash-table-card {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+:where(.items-table, .dash-table) {
+    min-width: 520px;
+}
+
+/* Consistent button transitions */
+:where(.btn-gold, .btn-outline, .auth-btn, .place-order-btn,
+       .checkout-btn, .add-to-cart-btn, .quick-add,
+       .back-btn, .card-cart-btn) {
+    transition: background-color 0.2s ease,
+                color 0.2s ease,
+                border-color 0.2s ease,
+                box-shadow 0.2s ease,
+                transform 0.2s ease;
+}
+
+:where(.btn-gold, .auth-btn, .place-order-btn,
+       .checkout-btn, .add-to-cart-btn):disabled {
+    transform: none;
+    box-shadow: none;
+}
+
+/* Prevent grid and flex children from forcing horizontal overflow */
+:where(.products-grid, .offers-grid, .details-grid,
+       .dash-stat-grid, .dash-status-grid,
+       .footer-top, .form-row) > * {
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    :where(input, select, textarea) {
+        max-width: 100%;
+    }
+
+    .table-responsive,
+    .table-scroll,
+    .dash-table-card {
+        overflow-x: auto;
+    }
+}
+
+@media (max-width: 480px) {
+    :where(.auth-card, .checkout-form, .order-summary) {
+        max-width: 100%;
+    }
+
+    :where(.form-row) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
