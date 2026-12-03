@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login — Glow Cart</title>
+  <meta name="robots" content="noindex, follow">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
@@ -45,6 +46,11 @@
         <input type="hidden" name="next" value="{{ next }}">
         <button type="submit" class="auth-btn">Login →</button>
       </form>
+
+      <div class="auth-recovery-links" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 20px;font-size:13px;">
+        <a href="/forgot-username/">Forgot username?</a>
+        <a href="/password-reset/">Forgot password?</a>
+      </div>
 
       <div class="auth-footer">
         Don't have an account? <a href="/signup/">Sign up free</a>

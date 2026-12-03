@@ -183,6 +183,19 @@ def send_order_email(order, recipient, event='confirmed', tracking_id=''):
             "Please leave a review - it helps us grow.\n\n"
         )
 
+    elif event == 'cancelled':
+        reason = (getattr(order, 'cancellation_reason', '') or '').strip()
+        reason_section = f"Cancellation reason: {reason}\n\n" if reason else ''
+        subject = f"Order Cancelled - Glow Cart (Order #{order.id})"
+        body = (
+            f"Dear {order.name},\n\n"
+            "Your order has been cancelled successfully.\n\n"
+            f"Order ID: #{order.id}\n"
+            f"Total: Rs. {order.total}\n"
+            f"{reason_section}"
+            "If you did not request this cancellation or need help, please contact our support team.\n\n"
+        )
+
     else:
         return
 
@@ -294,6 +307,7 @@ def checkout(request):
                     user=request.user
                 ).exists(),
                 'error': message,
+                'reward_coupon': reward_coupon,
             })
 
         if request.POST.get('terms_accepted') != 'on':
@@ -387,6 +401,34 @@ def checkout(request):
                         'qty': qty,
                     })
 
+                reward = None
+
+                if reward_coupon:
+                    if request.user.is_staff:
+                        raise ValueError(
+                            'Staff accounts cannot redeem Rewards Club gifts.'
+                        )
+
+                    reward = (
+                        LoyaltyReward.objects.select_for_update()
+                        .filter(
+                            user=request.user,
+                            coupon_code=reward_coupon,
+                            status='Claimed',
+                            milestone_credit__status__in=[
+                                'Provisional',
+                                'Confirmed',
+                            ],
+                        )
+                        .first()
+                    )
+
+                    if not reward:
+                        raise ValueError(
+                            'This Rewards Club coupon is invalid, already used, '
+                            'or currently not eligible.'
+                        )
+
                 discount = Decimal('0')
                 shipping = Decimal('0')
 
@@ -418,6 +460,17 @@ def checkout(request):
                     status='Confirmed',
                 )
 
+                if reward:
+                    reward.status = 'Assigned'
+                    reward.assigned_order = order
+                    reward.redeemed_at = timezone.now()
+                    reward.save(update_fields=[
+                        'status',
+                        'assigned_order',
+                        'redeemed_at',
+                        'updated_at',
+                    ])
+
                 for product in products:
                     product.stock -= quantities[product.id]
                     product.save(update_fields=['stock'])
@@ -429,6 +482,7 @@ def checkout(request):
                 recipient = request.user.email or email
                 if recipient:
                     send_order_email(order, recipient, event='confirmed')
+            request.session['clear_cart_after_order'] = True
             return redirect('/review/order/')
 
         except ValueError as error:
@@ -447,6 +501,10 @@ def success(request):
 
 def policy(request):
     return render(request, 'policy.html')
+
+
+def cancellation_policy(request):
+    return render(request, 'cancellation_policy.html')
 
 def terms_and_conditions(request):
     return render(request, 'terms.html')
@@ -513,6 +571,54 @@ def signup(request):
     return render(request, 'signup.html')
 
 
+
+def forgot_username(request):
+    submitted = False
+
+    if request.method == 'POST':
+        email = request.POST.get('email', '').strip()
+        submitted = True
+
+        if email:
+            usernames = list(
+                User.objects.filter(
+                    email__iexact=email,
+                    is_active=True
+                ).exclude(username='').values_list('username', flat=True)
+            )
+
+            if usernames:
+                username_list = '\n'.join(
+                    f'- {username}' for username in usernames
+                )
+                body = (
+                    "Hello,\n\n"
+                    "A username recovery request was made for your Glow Cart account.\n\n"
+                    f"Your username(s):\n{username_list}\n\n"
+                    "If you did not request this, you can ignore this email.\n\n"
+                    "Glow Cart Support\n"
+                    "glowcart0811@gmail.com"
+                )
+                try:
+                    send_mail(
+                        'Your Glow Cart username recovery',
+                        body,
+                        settings.DEFAULT_FROM_EMAIL,
+                        [email],
+                        fail_silently=False,
+                    )
+                except Exception:
+                    logger.exception(
+                        "Username recovery email could not be sent."
+                    )
+
+    return render(
+        request,
+        'forgot_username.html',
+        {'submitted': submitted}
+    )
+
+
 @login_required
 def my_orders(request):
     raw_orders = Order.objects.filter(
@@ -573,6 +679,13 @@ def cancel_order(request, order_id):
             'cancellation_reason', ''
         ).strip()[:1000]
 
+        if not reason:
+            messages.error(
+                request,
+                'Please provide a cancellation reason before cancelling your order.'
+            )
+            return redirect('orders')
+
         try:
             items = json.loads(order.items)
 
@@ -628,6 +741,24 @@ def cancel_order(request, order_id):
                 product.stock += product_quantities[product.id]
                 product.save(update_fields=['stock'])
 
+        # Restore any gift assigned to this order when it is
+        # cancelled before dispatch, so the customer can use it again.
+        assigned_rewards = LoyaltyReward.objects.select_for_update().filter(
+            assigned_order=order,
+            status='Assigned',
+        )
+
+        for reward in assigned_rewards:
+            reward.status = 'Claimed'
+            reward.assigned_order = None
+            reward.redeemed_at = None
+            reward.save(update_fields=[
+                'status',
+                'assigned_order',
+                'redeemed_at',
+                'updated_at',
+            ])
+
         order.status = 'Cancelled'
         order.cancelled_at = timezone.now()
         order.cancellation_reason = reason
@@ -637,6 +768,10 @@ def cancel_order(request, order_id):
             'cancelled_at',
             'cancellation_reason',
         ])
+
+    recipient = order.email or request.user.email
+    if recipient:
+        send_order_email(order, recipient, event='cancelled')
 
     messages.success(
         request,
@@ -1082,8 +1217,131 @@ def order_details(request, order_id):
 
 # â”€â”€ Rewards Club logic â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+def recover_loyalty_milestones(user):
+    """Recover missing rewards from eligible delivered-order credits."""
+    if not user or user.is_staff:
+        return 0
+
+    created_count = 0
+    milestones = [(1, 5), (2, 10), (3, 15), (4, 20)]
+
+    with transaction.atomic():
+        eligible_credits = list(
+            LoyaltyOrderCredit.objects
+            .select_for_update()
+            .filter(
+                user=user,
+                status__in=["Provisional", "Confirmed"],
+            )
+            .exclude(order__status__in=["Cancelled", "Canceled"])
+            .order_by("delivered_at", "created_at", "pk")
+        )
+
+        qualifying_count = len(eligible_credits)
+
+        if qualifying_count >= 20:
+            profile, _ = LoyaltyProfile.objects.get_or_create(user=user)
+            if not profile.level_four_permanent:
+                profile.level_four_permanent = True
+                profile.level_four_achieved_at = timezone.now()
+                profile.save(update_fields=[
+                    "level_four_permanent",
+                    "level_four_achieved_at",
+                ])
+
+        for level, required_orders in milestones:
+            if qualifying_count < required_orders:
+                continue
+
+            gift_config = LoyaltyGiftConfig.objects.filter(
+                level=level,
+                milestone_orders=required_orders,
+                is_active=True,
+            ).first()
+
+            if not gift_config:
+                continue
+
+            milestone_credit = eligible_credits[required_orders - 1]
+
+            if LoyaltyReward.objects.select_for_update().filter(
+                milestone_credit=milestone_credit
+            ).exists():
+                continue
+
+            active_reward_exists = (
+                LoyaltyReward.objects
+                .select_for_update()
+                .filter(user=user, milestone_level=level)
+                .exclude(status__in=["Revoked", "Expired"])
+                .exists()
+            )
+            if active_reward_exists:
+                continue
+
+            coupon_code = None
+            for _ in range(20):
+                candidate = secrets.token_hex(4).upper()
+                if not LoyaltyReward.objects.filter(
+                    coupon_code=candidate
+                ).exists():
+                    coupon_code = candidate
+                    break
+
+            if not coupon_code:
+                raise RuntimeError(
+                    "Could not generate a unique Rewards Club coupon."
+                )
+
+            LoyaltyReward.objects.create(
+                user=user,
+                milestone_credit=milestone_credit,
+                milestone_level=level,
+                milestone_orders=required_orders,
+                coupon_code=coupon_code,
+                gift_name_snapshot=(
+                    gift_config.gift_name
+                    if gift_config.gift_name
+                    else "Surprise Gift"
+                ),
+                gift_description_snapshot=gift_config.description or "",
+                gift_image_snapshot=(
+                    gift_config.image.name if gift_config.image else ""
+                ),
+                status="Available",
+                stock_reserved=False,
+            )
+            created_count += 1
+
+    return created_count
+
+
+def recover_all_loyalty_milestones():
+    """Recheck all customers after an admin saves gift configuration."""
+    customer_ids = (
+        LoyaltyOrderCredit.objects
+        .filter(status__in=["Provisional", "Confirmed"])
+        .exclude(order__status__in=["Cancelled", "Canceled"])
+        .values_list("user_id", flat=True)
+        .distinct()
+    )
+
+    total_created = 0
+    for customer_id in customer_ids:
+        credit = (
+            LoyaltyOrderCredit.objects
+            .filter(user_id=customer_id)
+            .select_related("user")
+            .first()
+        )
+        if credit:
+            total_created += recover_loyalty_milestones(credit.user)
+
+    return total_created
+
 @transaction.atomic
 def unlock_loyalty_milestone(user):
+    recover_loyalty_milestones(user)
     """Unlock a reward when a customer reaches an exact milestone."""
 
     # Staff/admin accounts are never eligible for Rewards Club.
@@ -1137,14 +1395,9 @@ def unlock_loyalty_milestone(user):
 
     gift_config = (
         LoyaltyGiftConfig.objects
-        .select_for_update()
-        .filter(level=level, is_active=True)
+        .filter(level=level)
         .first()
     )
-
-    # No coupon without available physical gift stock.
-    if not gift_config or gift_config.stock < 1:
-        return created_rewards
 
     coupon_code = None
 
@@ -1168,14 +1421,25 @@ def unlock_loyalty_milestone(user):
         milestone_level=level,
         milestone_orders=qualifying_count,
         coupon_code=coupon_code,
-        gift_name_snapshot='Surprise Gift',
-        status='Claimed',
-        stock_reserved=True,
-        claimed_at=timezone.now(),
+        gift_name_snapshot=(
+            gift_config.gift_name
+            if gift_config and gift_config.gift_name
+            else 'Surprise Gift'
+        ),
+        gift_description_snapshot=(
+            gift_config.description
+            if gift_config and gift_config.description
+            else ''
+        ),
+        gift_image_snapshot=(
+            gift_config.image.name
+            if gift_config and gift_config.image
+            else ''
+        ),
+        status='Available',
+        stock_reserved=False,
     )
 
-    gift_config.stock -= 1
-    gift_config.save(update_fields=['stock'])
 
     created_rewards.append(reward)
 
@@ -1291,6 +1555,61 @@ def update_order_status(request, order_id):
                     )
 
     return redirect('manage_orders')
+
+
+@login_required
+@require_POST
+def claim_loyalty_reward(request, reward_id):
+    if request.user.is_staff:
+        messages.error(
+            request,
+            'Staff accounts are not eligible for Rewards Club.'
+        )
+        return redirect('user_dashboard')
+
+    with transaction.atomic():
+        reward = get_object_or_404(
+            LoyaltyReward.objects.select_for_update().select_related(
+                'milestone_credit'
+            ),
+            id=reward_id,
+            user=request.user,
+        )
+
+        if reward.status == 'Claimed':
+            messages.info(
+                request,
+                'You have already claimed this reward.'
+            )
+
+        elif (
+            reward.status != 'Available'
+            or reward.milestone_credit.status not in (
+                'Provisional',
+                'Confirmed'
+            )
+        ):
+            messages.error(
+                request,
+                'This reward is currently not eligible for claiming.'
+            )
+
+        else:
+            reward.status = 'Claimed'
+            reward.claimed_at = timezone.now()
+            reward.save(update_fields=[
+                'status',
+                'claimed_at',
+                'updated_at',
+            ])
+
+            messages.success(
+                request,
+                'Your surprise gift has been successfully claimed!'
+            )
+
+    return redirect('user_dashboard')
+
 
 def validate_uploaded_image(uploaded_file):
     if uploaded_file.size > 5 * 1024 * 1024:
@@ -1444,6 +1763,73 @@ def manage_customers(request):
 @user_passes_test(lambda u: u.is_staff, login_url='/login/')
 def manage_rewards(request):
     if request.method == 'POST':
+        initialize_gift_levels = request.POST.get('initialize_gift_levels')
+        if initialize_gift_levels:
+            created_count = 0
+            with transaction.atomic():
+                for level, milestone_orders in [(1, 5), (2, 10), (3, 15), (4, 20)]:
+                    _, created = LoyaltyGiftConfig.objects.get_or_create(
+                        level=level,
+                        defaults={
+                            'milestone_orders': milestone_orders,
+                            'gift_name': '',
+                            'description': '',
+                            'stock': 0,
+                            'is_active': False,
+                        }
+                    )
+                    if created:
+                        created_count += 1
+
+            if created_count:
+                messages.success(
+                    request,
+                    f'{created_count} missing gift level(s) initialized. '
+                    'Add gift details and activate them when ready.'
+                )
+            else:
+                messages.info(
+                    request,
+                    'All four gift levels already exist. No changes were needed.'
+                )
+            return redirect('manage_rewards')
+
+        reward_action = request.POST.get('reward_action', '').strip()
+        if reward_action:
+            reward_id = request.POST.get('reward_id')
+            if reward_action not in ['fulfilled', 'revoke']:
+                messages.error(request, 'Invalid reward review action.')
+                return redirect('manage_rewards')
+
+            with transaction.atomic():
+                reward = get_object_or_404(
+                    LoyaltyReward.objects.select_for_update(),
+                    id=reward_id,
+                    status='Review Required',
+                )
+
+                if reward_action == 'fulfilled':
+                    reward.status = 'Fulfilled'
+                    reward.admin_note = (
+                        'Admin reviewed and confirmed that the gift was fulfilled.'
+                    )
+                    success_message = 'Reward marked as fulfilled.'
+                else:
+                    reward.status = 'Revoked'
+                    reward.admin_note = (
+                        'Admin reviewed and revoked this reward.'
+                    )
+                    success_message = 'Reward revoked successfully.'
+
+                reward.save(update_fields=[
+                    'status',
+                    'admin_note',
+                    'updated_at',
+                ])
+
+            messages.success(request, success_message)
+            return redirect('manage_rewards')
+
         config_id = request.POST.get('config_id')
 
         gift_config = get_object_or_404(
@@ -1453,7 +1839,6 @@ def manage_rewards(request):
 
         gift_name = request.POST.get('gift_name', '').strip()
         description = request.POST.get('description', '').strip()
-        stock_value = request.POST.get('stock', '').strip()
         image = request.FILES.get('image')
 
         if image:
@@ -1463,6 +1848,25 @@ def manage_rewards(request):
                 messages.error(request, str(error))
                 return redirect('manage_rewards')
 
+        gift_config.gift_name = gift_name
+        gift_config.description = description
+        gift_config.is_active = (
+            request.POST.get('is_active') == 'on'
+        )
+
+        if image:
+            gift_config.image = image
+        recover_all_loyalty_milestones()
+
+        gift_config.save()
+
+        messages.success(
+            request,
+            f'Level {gift_config.level} gift updated successfully.'
+        )
+
+        return redirect('manage_rewards')
+
         try:
             stock = int(stock_value)
             if stock < 0:
@@ -1470,13 +1874,13 @@ def manage_rewards(request):
 
             gift_config.gift_name = gift_name
             gift_config.description = description
-            gift_config.stock = stock
             gift_config.is_active = (
                 request.POST.get('is_active') == 'on'
             )
 
             if image:
                 gift_config.image = image
+            recover_all_loyalty_milestones()
 
             gift_config.save()
 
@@ -2036,24 +2440,8 @@ def update_return_status(request, rr_id):
                                 else:
                                     reward.status = 'Revoked'
 
-                                    # Restore reserved gift stock once.
-                                    if reward.stock_reserved:
-                                        gift_config = (
-                                            LoyaltyGiftConfig.objects
-                                            .select_for_update()
-                                            .filter(
-                                                level=reward.milestone_level
-                                            )
-                                            .first()
-                                        )
-
-                                        if gift_config:
-                                            gift_config.stock += 1
-                                            gift_config.save(
-                                                update_fields=['stock']
-                                            )
-
-                                        reward.stock_reserved = False
+                                    # Gift eligibility is independent of stock.
+                                    reward.stock_reserved = False
 
                                 reward.save()
 
@@ -2095,36 +2483,66 @@ def update_return_status(request, rr_id):
                                 and not reward.redeemed_at
                                 and not reward.assigned_order_id
                             ):
-                                gift_config = (
-                                    LoyaltyGiftConfig.objects
-                                    .select_for_update()
-                                    .filter(
-                                        level=reward.milestone_level
-                                    )
-                                    .first()
-                                )
-
-                                if (
-                                    reward.coupon_code
-                                    and gift_config
-                                    and gift_config.stock > 0
-                                ):
-                                    gift_config.stock -= 1
-                                    gift_config.save(
-                                        update_fields=['stock']
-                                    )
-                                    reward.stock_reserved = True
+                                # Restore the original reward without stock checks.
+                                reward.stock_reserved = False
+                                if reward.coupon_code:
                                     reward.status = 'Claimed'
                                 else:
-                                    reward.coupon_code = None
                                     reward.claimed_at = None
-                                    reward.stock_reserved = False
                                     reward.status = 'Available'
 
                                 reward.admin_note = (
                                     'Return rejected. Reward eligibility restored.'
                                 )
                                 reward.save()
+
+                # Also review gifts assigned to the order being returned.
+                # This is separate from the milestone-credit reward check above.
+                if new_status in ['Approved', 'Completed']:
+                    assigned_rewards = (
+                        LoyaltyReward.objects
+                        .select_for_update()
+                        .filter(assigned_order=rr.order)
+                        .exclude(status__in=['Revoked', 'Expired'])
+                    )
+
+                    for assigned_reward in assigned_rewards:
+                        assigned_reward.status = 'Review Required'
+                        assigned_reward.admin_note = (
+                            'Return approved after this gift was assigned '
+                            'to the order. Admin review required.'
+                        )
+                        assigned_reward.save(update_fields=[
+                            'status',
+                            'admin_note',
+                            'updated_at',
+                        ])
+
+                elif new_status == 'Rejected':
+                    # Restore only gifts placed under review by this return.
+                    assigned_rewards = (
+                        LoyaltyReward.objects
+                        .select_for_update()
+                        .filter(
+                            assigned_order=rr.order,
+                            status='Review Required',
+                            admin_note=(
+                                'Return approved after this gift was assigned '
+                                'to the order. Admin review required.'
+                            ),
+                        )
+                    )
+
+                    for assigned_reward in assigned_rewards:
+                        assigned_reward.status = 'Assigned'
+                        assigned_reward.admin_note = (
+                            'Return rejected. Gift assignment remains active.'
+                        )
+                        assigned_reward.save(update_fields=[
+                            'status',
+                            'admin_note',
+                            'updated_at',
+                        ])
 
             # Preserve existing return-status email behaviour.
             if new_status != old_status:
@@ -2243,7 +2661,12 @@ def order_review(request):
 
         return redirect('/success/')
 
-    return render(request, 'order_review.html')
+    clear_cart_after_order = request.session.pop(
+        'clear_cart_after_order', False
+    )
+    return render(request, 'order_review.html', {
+        'clear_cart_after_order': clear_cart_after_order,
+    })
 
 
 @login_required

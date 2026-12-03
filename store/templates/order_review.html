@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Rate Your Experience — Glow Cart</title>
+  <meta name="robots" content="noindex, follow">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   <style>
@@ -187,6 +188,19 @@
       </form>
     </div>
   </div>
+
+  {% if clear_cart_after_order %}
+  <script>
+    (function clearCartAfterSuccessfulOrder() {
+      try {
+        localStorage.removeItem("cart_user_{{ request.user.id }}");
+        localStorage.removeItem("cart_guest");
+      } catch (error) {
+        console.warn("Cart could not be cleared after order.", error);
+      }
+    })();
+  </script>
+  {% endif %}
 
   <script>
     const stars = document.querySelectorAll('.star-btn');

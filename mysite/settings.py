@@ -1,4 +1,5 @@
 import os
+import socket
 import dj_database_url
 from pathlib import Path
 
@@ -86,6 +87,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.sitemaps',
     'cloudinary_storage',
     'cloudinary',
 ]
@@ -158,6 +160,27 @@ elif os.environ.get('DATABASE_URL'):
         )
     }
     DATABASES['default']['ENGINE'] = 'django.db.backends.postgresql'
+
+    # Resolve Neon to IPv4 while retaining its hostname for PostgreSQL SSL.
+    _db_config = DATABASES['default']
+    _db_options = _db_config.setdefault('OPTIONS', {})
+    _db_options.setdefault('connect_timeout', 12)
+
+    _db_host = _db_config.get('HOST')
+    _db_port = _db_config.get('PORT') or 5432
+
+    if _db_host:
+        try:
+            _ipv4_addresses = sorted({
+                item[4][0] for item in socket.getaddrinfo(
+                    _db_host, int(_db_port),
+                    socket.AF_INET, socket.SOCK_STREAM
+                )
+            })
+            if _ipv4_addresses:
+                _db_options['hostaddr'] = _ipv4_addresses[0]
+        except OSError:
+            pass
 
 else:
     DATABASES = {
@@ -262,6 +285,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # ==========================================
 
 LOGIN_URL = '/login/'
+PASSWORD_RESET_TIMEOUT = 3600  # 1 hour
 LOGOUT_REDIRECT_URL = '/'
 LOGIN_REDIRECT_URL = '/'
 

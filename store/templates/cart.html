@@ -6,6 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cart — Glow Cart</title>
+  <meta name="robots" content="noindex, follow">
 
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
@@ -94,6 +95,73 @@
     // Separate cart storage for every customer account and guests.
     const CART_STORAGE_KEY = {% if user.is_authenticated %}"cart_user_{{ user.id }}"{% else %}"cart_guest"{% endif %};
 
+
+    // Merge guest cart into the signed-in customer's cart once.
+    (function mergeGuestCartIntoAccount() {
+      if (CART_STORAGE_KEY === "cart_guest") return;
+
+      try {
+        const guestRaw = localStorage.getItem("cart_guest");
+        if (!guestRaw) return;
+
+        const guestCart = JSON.parse(guestRaw);
+        if (!Array.isArray(guestCart)) return;
+
+        let accountCart = JSON.parse(
+          localStorage.getItem(CART_STORAGE_KEY) || "[]"
+        );
+        if (!Array.isArray(accountCart)) accountCart = [];
+
+        const merged = new Map();
+
+        function addItem(item) {
+          if (!item || typeof item !== "object") return;
+
+          const id = Number(item.id);
+          const qty = Number(item.qty);
+          const price = Number(item.price);
+
+          if (
+            !Number.isSafeInteger(id) || id <= 0 ||
+            !Number.isSafeInteger(qty) || qty <= 0 ||
+            !Number.isFinite(price) || price < 0
+          ) return;
+
+          if (merged.has(id)) {
+            const existing = merged.get(id);
+            existing.qty = Math.min(100, existing.qty + qty);
+
+            if (
+              (existing.stock === null || existing.stock === undefined) &&
+              item.stock !== undefined
+            ) {
+              existing.stock = item.stock;
+            }
+          } else {
+            merged.set(id, {
+              id: id,
+              name: String(item.name || "Product"),
+              price: price,
+              qty: Math.min(100, qty),
+              stock: item.stock === undefined ? null : item.stock
+            });
+          }
+        }
+
+        accountCart.forEach(addItem);
+        guestCart.forEach(addItem);
+
+        localStorage.setItem(
+          CART_STORAGE_KEY,
+          JSON.stringify(Array.from(merged.values()))
+        );
+        localStorage.removeItem("cart_guest");
+      } catch (error) {
+        console.warn("Guest cart migration could not complete.", error);
+      }
+    })();
+
+
     function getCart() {
       try {
         const cart = JSON.parse(localStorage.getItem(CART_STORAGE_KEY)) || [];
@@ -118,31 +186,56 @@
     }
 
     function buildCartMap(cart) {
-      const map = {};
+      const map = new Map();
+
+      if (!Array.isArray(cart)) return [];
 
       cart.forEach(item => {
+        if (!item || typeof item !== "object") return;
+
         const id = Number(item.id);
+        const qty = Number(item.qty);
+        const price = Number(item.price);
 
-        const key = Number.isInteger(id) && id > 0
-          ? String(id)
-          : "legacy-" + String(item.name || "");
+        if (
+          !Number.isSafeInteger(id) || id <= 0 ||
+          !Number.isSafeInteger(qty) || qty <= 0 || qty > 100 ||
+          !Number.isFinite(price) || price < 0
+        ) {
+          return;
+        }
 
-        const qty = Math.max(1, Number(item.qty) || 1);
+        const stockValue = item.stock;
+        const stock = (
+          stockValue === null ||
+          stockValue === undefined ||
+          stockValue === ""
+        ) ? null : Number(stockValue);
 
-        if (map[key]) {
-          map[key].qty += qty;
+        const safeStock = (
+          stock === null ||
+          (Number.isFinite(stock) && stock >= 0)
+        ) ? stock : null;
+
+        if (map.has(id)) {
+          const existing = map.get(id);
+          existing.qty = Math.min(100, existing.qty + qty);
+
+          if (existing.stock === null && safeStock !== null) {
+            existing.stock = safeStock;
+          }
         } else {
-          map[key] = {
-            id: Number.isInteger(id) && id > 0 ? id : null,
-            name: item.name || "Product",
-            price: Math.max(0, Number(item.price) || 0),
+          map.set(id, {
+            id: id,
+            name: String(item.name || "Product"),
+            price: price,
             qty: qty,
-            stock: item.stock === undefined ? null : item.stock
-          };
+            stock: safeStock
+          });
         }
       });
 
-      return Object.values(map);
+      return Array.from(map.values());
     }
 
     function escapeHTML(value) {

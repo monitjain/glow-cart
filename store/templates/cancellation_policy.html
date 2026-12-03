@@ -1,0 +1,156 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cancellation Policy | Glow Cart</title>
+  <meta name="description" content="Understand the Glow Cart order cancellation policy, including when an order can be cancelled and how eligible refunds are handled.">
+  <link rel="canonical" href="https://glowcart.co.in/cancellation-policy/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cancellation Policy | Glow Cart">
+  <meta property="og:description" content="Understand the Glow Cart order cancellation policy, including when an order can be cancelled and how eligible refunds are handled.">
+  <meta property="og:url" content="https://glowcart.co.in/cancellation-policy/">
+
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <style>
+    .cancel-policy-wrapper {
+      max-width: 860px;
+      margin: 120px auto 80px;
+      padding: 0 24px;
+    }
+    .cancel-policy-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 48px;
+    }
+    .cancel-policy-card h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 32px;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+    .cancel-policy-card .subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+    .cancel-policy-section {
+      margin-bottom: 30px;
+    }
+    .cancel-policy-section h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--gold);
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .cancel-policy-section p,
+    .cancel-policy-section li {
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.8;
+    }
+    .cancel-policy-section ul {
+      padding-left: 22px;
+    }
+    .cancel-policy-section li {
+      margin-bottom: 8px;
+    }
+    .cancel-policy-highlight {
+      background: rgba(212,175,55,0.08);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin: 22px 0;
+    }
+    .cancel-policy-highlight strong {
+      color: var(--gold);
+    }
+    .cancel-policy-card a {
+      color: var(--gold);
+    }
+    .cancel-policy-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+    .cancel-policy-actions a {
+      display: inline-block;
+      padding: 11px 18px;
+      border: 1px solid var(--gold);
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 13px;
+    }
+    @media (max-width: 600px) {
+      .cancel-policy-card {
+        padding: 26px 20px;
+      }
+      .cancel-policy-card h1 {
+        font-size: 26px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="cancel-policy-wrapper">
+    <article class="cancel-policy-card">
+      <h1>Cancellation Policy</h1>
+      <p class="subtitle">Glow Cart ? Order Cancellation Guidelines</p>
+
+      <div class="cancel-policy-highlight">
+        <p><strong>Important:</strong> A cancellation reason is mandatory. You must enter a reason before submitting an online cancellation request.</p>
+      </div>
+
+      <section class="cancel-policy-section">
+        <h2>1. When can you cancel an order?</h2>
+        <p>You can request cancellation through the <a href="/orders/">My Orders</a> section while your order is in Pending or Confirmed status, provided a tracking ID has not been assigned.</p>
+      </section>
+
+      <section class="cancel-policy-section">
+        <h2>2. When is cancellation unavailable?</h2>
+        <p>Online cancellation is not available once an order has moved to Accepted, Pickup Scheduled or Shipped status. Cancellation is also unavailable through the online option once a tracking ID has been assigned.</p>
+      </section>
+
+      <section class="cancel-policy-section">
+        <h2>3. Mandatory cancellation reason</h2>
+        <ul>
+          <li>You must provide a reason in the cancellation form.</li>
+          <li>The reason field cannot be left blank.</li>
+          <li>You can enter a reason of up to 1,000 characters.</li>
+          <li>Your cancellation request will not be processed if the reason is missing.</li>
+        </ul>
+      </section>
+
+      <section class="cancel-policy-section">
+        <h2>4. Cancellation confirmation</h2>
+        <p>When an eligible cancellation is successfully processed, the order status is updated to Cancelled. A cancellation confirmation email is sent to the email address available for the order or your account.</p>
+      </section>
+
+      <section class="cancel-policy-section">
+        <h2>5. Need help?</h2>
+        <p>If the online cancellation option is unavailable or you need assistance, contact our support team:</p>
+        <ul>
+          <li>Email: <a href="mailto:glowcart0811@gmail.com">glowcart0811@gmail.com</a></li>
+          <li>Phone: <a href="tel:+919460769421">+91 9460769421</a></li>
+          <li>Support hours: Monday to Saturday, 10 AM to 10 PM</li>
+        </ul>
+      </section>
+
+      <div class="cancel-policy-actions">
+        <a href="/">Back to Home</a>
+        <a href="/orders/">My Orders</a>
+        <a href="/policy/">Return &amp; Exchange Policy</a>
+      </div>
+    </article>
+  </main>
+
+  {% include 'whatsapp_support.html' %}
+</body>
+</html>

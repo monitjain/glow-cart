@@ -6,6 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Checkout — Glow Cart</title>
+  <meta name="robots" content="noindex, follow">
 
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
@@ -83,6 +84,73 @@
   <script>
     // Separate cart storage for each customer account and guests.
     const CART_STORAGE_KEY = {% if user.is_authenticated %}"cart_user_{{ user.id }}"{% else %}"cart_guest"{% endif %};
+
+
+    // Merge guest cart into the signed-in customer's cart once.
+    (function mergeGuestCartIntoAccount() {
+      if (CART_STORAGE_KEY === "cart_guest") return;
+
+      try {
+        const guestRaw = localStorage.getItem("cart_guest");
+        if (!guestRaw) return;
+
+        const guestCart = JSON.parse(guestRaw);
+        if (!Array.isArray(guestCart)) return;
+
+        let accountCart = JSON.parse(
+          localStorage.getItem(CART_STORAGE_KEY) || "[]"
+        );
+        if (!Array.isArray(accountCart)) accountCart = [];
+
+        const merged = new Map();
+
+        function addItem(item) {
+          if (!item || typeof item !== "object") return;
+
+          const id = Number(item.id);
+          const qty = Number(item.qty);
+          const price = Number(item.price);
+
+          if (
+            !Number.isSafeInteger(id) || id <= 0 ||
+            !Number.isSafeInteger(qty) || qty <= 0 ||
+            !Number.isFinite(price) || price < 0
+          ) return;
+
+          if (merged.has(id)) {
+            const existing = merged.get(id);
+            existing.qty = Math.min(100, existing.qty + qty);
+
+            if (
+              (existing.stock === null || existing.stock === undefined) &&
+              item.stock !== undefined
+            ) {
+              existing.stock = item.stock;
+            }
+          } else {
+            merged.set(id, {
+              id: id,
+              name: String(item.name || "Product"),
+              price: price,
+              qty: Math.min(100, qty),
+              stock: item.stock === undefined ? null : item.stock
+            });
+          }
+        }
+
+        accountCart.forEach(addItem);
+        guestCart.forEach(addItem);
+
+        localStorage.setItem(
+          CART_STORAGE_KEY,
+          JSON.stringify(Array.from(merged.values()))
+        );
+        localStorage.removeItem("cart_guest");
+      } catch (error) {
+        console.warn("Guest cart migration could not complete.", error);
+      }
+    })();
+
 
     // Free delivery on every order
     const SHIPPING_CHARGE = 0;
@@ -250,10 +318,11 @@
     type="text"
     name="reward_coupon"
     id="reward-coupon"
-    placeholder="Enter your surprise gift coupon"
+    placeholder="Enter your claimed gift coupon"
+    value="{{ reward_coupon|default:'' }}"
     autocomplete="off"
   >
-    <small>Your unlocked surprise gift will be packed with this order.</small>
+    <small>Only claimed Rewards Club gift coupons can be used here. Your gift does not change your order total.</small>
 </div>
 
 <div class="terms-consent">

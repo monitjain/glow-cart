@@ -5,7 +5,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{{ product.name }} — Glow Cart</title>
+  <title>{{ product.name }} | Glow Cart</title>
+  {% url 'product_detail' product.id as canonical_path %}
+  <meta name="description" content="{% if product.description %}{{ product.description|striptags|truncatechars:155 }}{% else %}Shop {{ product.name }} at Glow Cart. Explore product details, pricing and more.{% endif %}">
+  <link rel="canonical" href="https://glowcart.co.in{{ canonical_path }}">
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="{{ product.name }} | Glow Cart">
+  <meta property="og:description" content="{% if product.description %}{{ product.description|striptags|truncatechars:155 }}{% else %}Shop {{ product.name }} at Glow Cart.{% endif %}">
+  <meta property="og:url" content="https://glowcart.co.in{{ canonical_path }}">
+  <meta property="og:image" content="{{ product.image.url }}">
+
 
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
@@ -222,6 +231,32 @@
       }
     }
   </style>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "name": "{{ product.name|escapejs }}",
+    "description": "{{ product.description|striptags|truncatechars:500|escapejs }}",
+    {% if product.image %}
+    "image": "{{ product.image.url|escapejs }}",
+    {% endif %}
+    "offers": {
+      "@type": "Offer",
+      "url": "https://glowcart.co.in{{ canonical_path }}",
+      "priceCurrency": "INR",
+      "price": {{ product.price }}
+    }
+    {% if review_count and average_rating %},
+    "aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": {{ average_rating|floatformat:1 }},
+      "reviewCount": {{ review_count }}
+    }
+    {% endif %}
+  }
+  </script>
+
 </head>
 
 <body>
@@ -510,6 +545,73 @@
     // Separate cart storage for each customer account and guests.
     const CART_STORAGE_KEY = {% if user.is_authenticated %}"cart_user_{{ user.id }}"{% else %}"cart_guest"{% endif %};
 
+
+    // Merge guest cart into the signed-in customer's cart once.
+    (function mergeGuestCartIntoAccount() {
+      if (CART_STORAGE_KEY === "cart_guest") return;
+
+      try {
+        const guestRaw = localStorage.getItem("cart_guest");
+        if (!guestRaw) return;
+
+        const guestCart = JSON.parse(guestRaw);
+        if (!Array.isArray(guestCart)) return;
+
+        let accountCart = JSON.parse(
+          localStorage.getItem(CART_STORAGE_KEY) || "[]"
+        );
+        if (!Array.isArray(accountCart)) accountCart = [];
+
+        const merged = new Map();
+
+        function addItem(item) {
+          if (!item || typeof item !== "object") return;
+
+          const id = Number(item.id);
+          const qty = Number(item.qty);
+          const price = Number(item.price);
+
+          if (
+            !Number.isSafeInteger(id) || id <= 0 ||
+            !Number.isSafeInteger(qty) || qty <= 0 ||
+            !Number.isFinite(price) || price < 0
+          ) return;
+
+          if (merged.has(id)) {
+            const existing = merged.get(id);
+            existing.qty = Math.min(100, existing.qty + qty);
+
+            if (
+              (existing.stock === null || existing.stock === undefined) &&
+              item.stock !== undefined
+            ) {
+              existing.stock = item.stock;
+            }
+          } else {
+            merged.set(id, {
+              id: id,
+              name: String(item.name || "Product"),
+              price: price,
+              qty: Math.min(100, qty),
+              stock: item.stock === undefined ? null : item.stock
+            });
+          }
+        }
+
+        accountCart.forEach(addItem);
+        guestCart.forEach(addItem);
+
+        localStorage.setItem(
+          CART_STORAGE_KEY,
+          JSON.stringify(Array.from(merged.values()))
+        );
+        localStorage.removeItem("cart_guest");
+      } catch (error) {
+        console.warn("Guest cart migration could not complete.", error);
+      }
+    })();
+
+
     // Render stars according to the actual rating
     document.querySelectorAll('.rating-stars, .review-stars').forEach(element => {
       const rating = Math.max(
@@ -605,11 +707,15 @@
     }
 
     function handleCart(btn) {
-      if (btn.disabled) return;
+      if (!btn || btn.disabled) return;
 
       const product = getProductData(btn);
 
-      if (!product.id || !Number.isFinite(product.stock) || product.stock <= 0) {
+      if (
+        !Number.isSafeInteger(product.id) || product.id <= 0 ||
+        !Number.isFinite(product.price) || product.price < 0 ||
+        !Number.isFinite(product.stock) || product.stock <= 0
+      ) {
         alert("This product is currently unavailable.");
         return;
       }
@@ -618,22 +724,24 @@
       const existingItem = cart.find(item => Number(item.id) === product.id);
 
       if (existingItem) {
-        const currentQty = Number(existingItem.qty) || 1;
+        const currentQty = Number(existingItem.qty);
+        const safeQty = Number.isSafeInteger(currentQty) && currentQty > 0
+          ? currentQty
+          : 0;
 
-        if (currentQty >= product.stock) {
+        if (safeQty >= product.stock) {
           showToast("Maximum available stock reached.");
           return;
         }
 
-        existingItem.qty = currentQty + 1;
+        existingItem.qty = safeQty + 1;
         existingItem.stock = product.stock;
-        existingItem.name = product.name;
+        existingItem.name = product.name || "Product";
         existingItem.price = product.price;
-
       } else {
         cart.push({
           id: product.id,
-          name: product.name,
+          name: product.name || "Product",
           price: product.price,
           qty: 1,
           stock: product.stock
@@ -641,10 +749,10 @@
       }
 
       saveCart(cart);
-      showToast("✓ Added to cart!");
+      showToast("Added to cart!");
 
       const originalHTML = btn.innerHTML;
-      btn.textContent = "Added ✓";
+      btn.textContent = "Added!";
 
       setTimeout(() => {
         btn.innerHTML = originalHTML;
@@ -656,18 +764,44 @@
 
       const product = getProductData(btn);
 
-      if (!product.id || !Number.isFinite(product.stock) || product.stock <= 0) {
+      if (
+        !Number.isSafeInteger(product.id) ||
+        product.id <= 0 ||
+        !Number.isFinite(product.stock) ||
+        product.stock <= 0 ||
+        !Number.isFinite(product.price) ||
+        product.price < 0
+      ) {
         alert("This product is currently unavailable.");
         return;
       }
 
-      const cart = [{
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        qty: 1,
-        stock: product.stock
-      }];
+      const cart = getCart();
+      const existingItem = cart.find(
+        item => Number(item.id) === product.id
+      );
+
+      if (existingItem) {
+        const currentQty = Math.max(0, Number(existingItem.qty) || 0);
+
+        if (currentQty >= product.stock) {
+          showToast("Maximum available stock reached.");
+          return;
+        }
+
+        existingItem.qty = currentQty + 1;
+        existingItem.name = product.name;
+        existingItem.price = product.price;
+        existingItem.stock = product.stock;
+      } else {
+        cart.push({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          qty: 1,
+          stock: product.stock
+        });
+      }
 
       saveCart(cart);
       window.location.href = "/checkout/";

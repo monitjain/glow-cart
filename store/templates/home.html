@@ -5,7 +5,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Glow Cart — Premium Store</title>
+  <title>Glow Cart | Premium Store</title>
+  <meta name="description" content="Discover thoughtfully selected lifestyle products at Glow Cart. Shop useful, stylish and everyday essentials with a smooth online shopping experience.">
+  <link rel="canonical" href="https://glowcart.co.in/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Glow Cart | Premium Store">
+  <meta property="og:description" content="Discover thoughtfully selected lifestyle products at Glow Cart. Shop useful, stylish and everyday essentials with a smooth online shopping experience.">
+  <meta property="og:url" content="https://glowcart.co.in/">
+
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
@@ -450,6 +457,7 @@
     <h4>Policies</h4>
     <a href="/terms/">Terms &amp; Conditions</a>
     <a href="/policy/">Return Policy</a>
+    <a href="/cancellation-policy/">Cancellation Policy</a>
     <a href="/policy/#exchange">Exchange Policy</a>
     <a href="/policy/#refund">Refund Policy</a>
     <a href="/faq/">Help &amp; FAQ</a>
@@ -488,6 +496,73 @@
     // Separate cart storage for each customer account and guests.
     const CART_STORAGE_KEY = {% if user.is_authenticated %}"cart_user_{{ user.id }}"{% else %}"cart_guest"{% endif %};
 
+
+    // Merge guest cart into the signed-in customer's cart once.
+    (function mergeGuestCartIntoAccount() {
+      if (CART_STORAGE_KEY === "cart_guest") return;
+
+      try {
+        const guestRaw = localStorage.getItem("cart_guest");
+        if (!guestRaw) return;
+
+        const guestCart = JSON.parse(guestRaw);
+        if (!Array.isArray(guestCart)) return;
+
+        let accountCart = JSON.parse(
+          localStorage.getItem(CART_STORAGE_KEY) || "[]"
+        );
+        if (!Array.isArray(accountCart)) accountCart = [];
+
+        const merged = new Map();
+
+        function addItem(item) {
+          if (!item || typeof item !== "object") return;
+
+          const id = Number(item.id);
+          const qty = Number(item.qty);
+          const price = Number(item.price);
+
+          if (
+            !Number.isSafeInteger(id) || id <= 0 ||
+            !Number.isSafeInteger(qty) || qty <= 0 ||
+            !Number.isFinite(price) || price < 0
+          ) return;
+
+          if (merged.has(id)) {
+            const existing = merged.get(id);
+            existing.qty = Math.min(100, existing.qty + qty);
+
+            if (
+              (existing.stock === null || existing.stock === undefined) &&
+              item.stock !== undefined
+            ) {
+              existing.stock = item.stock;
+            }
+          } else {
+            merged.set(id, {
+              id: id,
+              name: String(item.name || "Product"),
+              price: price,
+              qty: Math.min(100, qty),
+              stock: item.stock === undefined ? null : item.stock
+            });
+          }
+        }
+
+        accountCart.forEach(addItem);
+        guestCart.forEach(addItem);
+
+        localStorage.setItem(
+          CART_STORAGE_KEY,
+          JSON.stringify(Array.from(merged.values()))
+        );
+        localStorage.removeItem("cart_guest");
+      } catch (error) {
+        console.warn("Guest cart migration could not complete.", error);
+      }
+    })();
+
+
     // Cart helpers
 
     function getCart() {
@@ -514,40 +589,37 @@
     // Add product to cart with ID, price and stock
 
     function handleCart(btn) {
-      if (btn.disabled) return;
+      if (!btn || btn.disabled) return;
 
       const productId = Number(btn.getAttribute("data-product-id"));
       const name = btn.getAttribute("data-name") || "Product";
-      const price = Number(btn.getAttribute("data-price")) || 0;
-      const stockValue = btn.getAttribute("data-stock");
+      const price = Number(btn.getAttribute("data-price"));
+      const stock = Number(btn.getAttribute("data-stock"));
 
-      const stock = stockValue === null || stockValue.trim() === ""
-        ? null
-        : Number(stockValue);
-
-      if (!Number.isInteger(productId) || productId <= 0) {
-        alert("Unable to identify this product. Please refresh the page.");
-        return;
-      }
-
-      if (stock === null || !Number.isFinite(stock) || stock <= 0) {
+      if (
+        !Number.isSafeInteger(productId) || productId <= 0 ||
+        !Number.isFinite(price) || price < 0 ||
+        !Number.isFinite(stock) || stock <= 0
+      ) {
         alert("This product is currently unavailable.");
         return;
       }
 
       const cart = getCart();
-
       const existingItem = cart.find(item => Number(item.id) === productId);
 
       if (existingItem) {
-        const currentQty = Math.max(1, Number(existingItem.qty) || 1);
+        const currentQty = Number(existingItem.qty);
+        const safeQty = Number.isSafeInteger(currentQty) && currentQty > 0
+          ? currentQty
+          : 0;
 
-        if (currentQty >= stock) {
+        if (safeQty >= stock) {
           alert("Maximum available stock reached.");
           return;
         }
 
-        existingItem.qty = currentQty + 1;
+        existingItem.qty = safeQty + 1;
         existingItem.name = name;
         existingItem.price = price;
         existingItem.stock = stock;
@@ -562,24 +634,19 @@
       }
 
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-
       updateCount();
 
       const toast = document.getElementById("toast");
-
       if (toast) {
         toast.classList.add("show");
         setTimeout(() => toast.classList.remove("show"), 2500);
       }
 
       const originalHTML = btn.innerHTML;
-
-      btn.innerHTML = "✓ Added!";
-      btn.style.background = "#2ecc71";
+      btn.textContent = "Added!";
 
       setTimeout(() => {
         btn.innerHTML = originalHTML;
-        btn.style.background = "";
       }, 1500);
     }
 

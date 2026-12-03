@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Orders — Glow Cart</title>
+  <meta name="robots" content="noindex, follow">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
@@ -89,7 +90,8 @@
   <input
     type="text"
     name="cancellation_reason"
-    placeholder="Reason for cancellation (optional)"
+    placeholder="Enter reason for cancellation (required)"
+    required
     maxlength="1000"
     style="width:100%;padding:9px;border:1px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-size:12px;"
   >

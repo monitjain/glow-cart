@@ -5,16 +5,21 @@ from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
 from store import views
+from django.contrib.sitemaps.views import sitemap
+from store.seo import sitemaps, robots_txt
 
 
 urlpatterns = [
+    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
+    path('robots.txt', robots_txt, name='robots_txt'),
     path('admin/', admin.site.urls),
-    path('', views.home),
+    path('', views.home, name='home'),
     path('cart/', views.cart),
     path('product/<int:id>/', views.product_detail, name='product_detail'),
     path('checkout/', views.checkout, name='checkout'),
     path('success/', views.success, name='success'),
     path('policy/', views.policy, name='policy'),
+    path('cancellation-policy/', views.cancellation_policy, name='cancellation_policy'),
     path('terms/', views.terms_and_conditions, name='terms'),
     path('faq/', views.faq, name='faq'),
 
@@ -34,6 +39,39 @@ urlpatterns = [
     ),
 
     path('signup/', views.signup, name='signup'),
+    path('forgot-username/', views.forgot_username, name='forgot_username'),
+    path(
+        'password-reset/',
+        auth_views.PasswordResetView.as_view(
+            template_name='password_reset_form.html',
+            email_template_name='password_reset_email.html',
+            subject_template_name='password_reset_subject.txt',
+            success_url='/password-reset/done/',
+        ),
+        name='password_reset'
+    ),
+    path(
+        'password-reset/done/',
+        auth_views.PasswordResetDoneView.as_view(
+            template_name='password_reset_done.html'
+        ),
+        name='password_reset_done'
+    ),
+    path(
+        'password-reset/<uidb64>/<token>/',
+        auth_views.PasswordResetConfirmView.as_view(
+            template_name='password_reset_confirm.html',
+            success_url='/password-reset/complete/',
+        ),
+        name='password_reset_confirm'
+    ),
+    path(
+        'password-reset/complete/',
+        auth_views.PasswordResetCompleteView.as_view(
+            template_name='password_reset_complete.html'
+        ),
+        name='password_reset_complete'
+    ),
     path('orders/', views.my_orders, name='orders'),
     path(
     'orders/cancel/<int:order_id>/',
@@ -41,6 +79,11 @@ urlpatterns = [
     name='cancel_order'
 ),
     path('my-dashboard/', views.user_dashboard, name='user_dashboard'),
+    path(
+    'my-dashboard/rewards/<int:reward_id>/claim/',
+    views.claim_loyalty_reward,
+    name='claim_loyalty_reward'
+),
 
     path(
         'my-dashboard/bank-details/',

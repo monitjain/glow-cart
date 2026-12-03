@@ -6,6 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Dashboard — Glow Cart</title>
+  <meta name="robots" content="noindex, follow">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 
@@ -254,6 +255,18 @@
       .ud-tabs { gap: 6px; }
       .ud-tab { padding: 7px 14px; font-size: 13px; }
       .ud-card { padding: 18px 16px; }
+      .cancel-order-form { width: 100%; }
+      .cancel-reason-input {
+        flex: 1 1 180px;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+    }
+
+    @media(max-width:350px) {
+      .rewards-milestones { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -374,15 +387,18 @@
   <form method="POST"
         action="{% url 'cancel_order' order.id %}"
         onsubmit="return confirm('Are you sure you want to cancel Order #{{ order.id }}?');"
+        class="cancel-order-form"
         style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
     {% csrf_token %}
 
     <input
       type="text"
       name="cancellation_reason"
-      placeholder="Cancellation reason (optional)"
+      placeholder="Enter reason for cancellation (required)"
+      required
       maxlength="1000"
-      style="max-width:180px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-size:11px;"
+      class="cancel-reason-input"
+      style="padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-size:11px;"
     >
 
     <button type="submit"
@@ -698,11 +714,32 @@
 
         {% for reward in customer_rewards %}
 
-          {% if reward.status == 'Claimed' or reward.status == 'Available' %}
+          {% if reward.status == 'Available' %}
             <div class="reward-coupon">
               <strong>🎁 Surprise Gift Unlocked!</strong>
+
               <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
-                Your physical surprise gift reward has been unlocked.
+                Congratulations! Your physical surprise gift is ready to be claimed.
+              </p>
+
+              <form
+                method="POST"
+                action="/my-dashboard/rewards/{{ reward.id }}/claim/"
+                style="margin-top:15px;"
+              >
+                {% csrf_token %}
+                <button type="submit" class="btn">
+                  Claim Gift
+                </button>
+              </form>
+            </div>
+
+          {% elif reward.status == 'Claimed' %}
+            <div class="reward-coupon">
+              <strong>🎁 Gift Successfully Claimed!</strong>
+
+              <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
+                Your surprise gift has been claimed. Enter this code during checkout to attach your gift to your order.
               </p>
 
               {% if reward.coupon_code %}
@@ -713,33 +750,35 @@
               {% endif %}
 
               <p style="font-size:12px;color:var(--text-muted);margin-top:10px;line-height:1.7;">
-                This code is linked to your physical surprise gift. It is not a discount,
-                cashback or cash-equivalent coupon.
+                This code is linked to your physical surprise gift. It is not a discount, cashback or cash-equivalent coupon.
               </p>
             </div>
 
           {% elif reward.status == 'Assigned' or reward.status == 'Packed' %}
             <div class="reward-coupon">
               <strong>🎁 Your Gift Is Being Prepared</strong>
+
               <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
-                Your surprise gift is linked to Order #{{ reward.assigned_order_id }}.
               </p>
-              {% if reward.coupon_code %}
-                <code>{{ reward.coupon_code }}</code>
-              {% endif %}
             </div>
 
           {% elif reward.status == 'Fulfilled' %}
             <div class="reward-coupon">
               <strong>✓ Surprise Gift Fulfilled</strong>
+
               <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
                 Your surprise gift has been included with your order.
               </p>
             </div>
 
-          {% elif reward.status == 'Review Required' %}
+          {% elif reward.status == 'Revoked' %}
+                                <p><strong>Reward revoked.</strong> This reward is no longer eligible because its qualifying order was returned.</p>
+                            {% elif reward.status == 'Expired' %}
+                                <p><strong>Reward expired.</strong> This gift coupon is no longer valid.</p>
+                            {% elif reward.status == 'Review Required' %}
             <div class="reward-coupon">
               <strong>Reward Under Review</strong>
+
               <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">
                 Your reward is currently under review. Please contact Glow Cart support.
               </p>

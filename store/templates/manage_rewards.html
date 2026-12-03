@@ -6,6 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Rewards Club — Glow Cart</title>
+  <meta name="robots" content="noindex, follow">
 
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'css/style.css' %}">
@@ -454,17 +455,24 @@ body {
     <!-- GIFT CONFIGURATION -->
     <h2 class="section-title">🎁 Gift Configuration</h2>
 
-    <div class="gift-grid">
+        <form method="POST" style="margin: 12px 0 20px;">
+        {% csrf_token %}
+        <button type="submit" name="initialize_gift_levels" value="1" class="gold-btn">
+            Initialize Missing Gift Levels
+        </button>
+        <p style="margin-top:8px;">
+            Creates only missing levels. Existing gift configurations remain unchanged.
+        </p>
+    </form>
+
+<div class="gift-grid">
 
         {% for gift in gift_configs %}
         <div class="gift-card">
 
             <div class="gift-heading">
                 <div>
-                    <h3>
-                        Level {{ gift.level }} —
-                        {{ gift.get_level_display|cut:"Level "|cut:" - " }}
-                    </h3>
+                    <h3>{{ gift.get_level_display }}</h3>
                     <small>Milestone: {{ gift.milestone_orders }} qualifying orders</small>
                 </div>
                 <span class="status">
@@ -500,8 +508,8 @@ body {
                 </div>
 
                 <div class="field">
-                    <label>Available Stock</label>
-                    <input type="number" name="stock" min="0" value="{{ gift.stock }}" required>
+
+
                 </div>
 
                 <label class="checkbox-row">
@@ -576,15 +584,20 @@ body {
                                     {{ reward.gift_name_snapshot|default:"Gift not configured" }}
                                 </span><br>
 
-                                <span class="status">{{ reward.status }}</span>
+                                <span class="status">{{ reward.status }}
+{% if reward.status == 'Review Required' %}
+<form method="post" style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+    {% csrf_token %}
+    <input type="hidden" name="reward_id" value="{{ reward.id }}">
+    <button type="submit" name="reward_action" value="fulfilled">Mark Fulfilled</button>
+    <button type="submit" name="reward_action" value="revoke">Revoke Reward</button>
+</form>
+{% endif %}</span>
 
                                 {% if reward.coupon_code %}
                                 <br><span class="muted">Coupon: {{ reward.coupon_code }}</span>
                                 {% endif %}
 
-                                {% if reward.assigned_order_id %}
-                                <br><span class="muted">Order #{{ reward.assigned_order_id }}</span>
-                                {% endif %}
                             </div>
                             {% endfor %}
                         </div>
