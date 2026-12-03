@@ -415,6 +415,7 @@ def checkout(request):
                             user=request.user,
                             coupon_code=reward_coupon,
                             status='Claimed',
+                            redeemed_at__isnull=True,
                             milestone_credit__status__in=[
                                 'Provisional',
                                 'Confirmed',
@@ -741,21 +742,17 @@ def cancel_order(request, order_id):
                 product.stock += product_quantities[product.id]
                 product.save(update_fields=['stock'])
 
-        # Restore any gift assigned to this order when it is
-        # cancelled before dispatch, so the customer can use it again.
+        # Gift codes are consumed at checkout and remain consumed
+        # even if the order is cancelled before dispatch.
         assigned_rewards = LoyaltyReward.objects.select_for_update().filter(
             assigned_order=order,
             status='Assigned',
         )
 
         for reward in assigned_rewards:
-            reward.status = 'Claimed'
-            reward.assigned_order = None
-            reward.redeemed_at = None
+            reward.status = 'Revoked'
             reward.save(update_fields=[
                 'status',
-                'assigned_order',
-                'redeemed_at',
                 'updated_at',
             ])
 

@@ -7,7 +7,10 @@ class RedirectOldRenderDomainMiddleware:
     def __call__(self, request):
         host = request.get_host().split(':')[0].lower()
 
-        if host == "glowcart-t6bf.onrender.com":
+        if host in (
+            "glowcart-t6bf.onrender.com",
+            "www.glowcart.co.in",
+        ):
             new_url = "https://glowcart.co.in" + request.get_full_path()
             return HttpResponseRedirect(new_url)
 
